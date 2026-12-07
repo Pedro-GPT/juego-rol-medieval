@@ -25,14 +25,14 @@ Diseño completo y decisiones: [docs/diseno.md](docs/diseno.md).
    `node herramientas/reducir-texturas.js base_basic_pbr.glb modelos/cuerpo_a_cuerpo2.glb` (de ~11 MB a ~0,8 MB).
 3. Doble clic en **`actualizar-modelos.bat`** (necesita Node). Mete los modelos dentro de `modelos/modelos.js`, que es lo que lee el juego.
 
-Ya están, con textura: `cuerpo_a_cuerpo` 1 a 5, `arquero` y `arquero2`. Faltan `arquero3` (malo) y `arquero4` (bueno).
+Ya están, con textura: `cuerpo_a_cuerpo` 1 a 5, `arquero` y `arquero2`, y las armas `cuchillo`, `espada` y `hacha` (en `ARMAS_GLB` de `index.html` se ajusta dónde está el mango, hacia dónde va la punta y el tamaño de cada una). Faltan `arquero3` (malo) y `arquero4` (bueno).
 
 Requisitos de los modelos (los actuales los cumplen):
 - Esqueleto con nombres tipo Mixamo (`Hips`, `LeftArm`, `RightForeArm`, `RightHand`, `LeftUpLeg`…). El juego los mueve por código (andar, golpe, escudo, montar); no hace falta que traigan animaciones.
 - En postura de T, de pie en el suelo, mirando hacia delante, de unos 1,9 m.
 - Con la textura dentro del `.glb`. Si un modelo llega sin textura, el juego lo tiñe de un color por etapa.
 
-Lo que aún no tiene modelo se dibuja con un muñeco de cajas (mago, NPC, caballo, armas, escudos).
+Lo que aún no tiene modelo se dibuja con un muñeco de cajas (mago, NPC, caballo, escudos, y las armas de los NPC).
 
 ## Imágenes 2D (opcional)
 Si para un personaje no hay `.glb` pero sí hay imagen en `imagenes/` (`arquero2.png`, etc.), se muestra como cartel plano.

@@ -468,7 +468,28 @@ function construirMundo3D(){
 
 // ---------- muñecos 3D ----------
 // El modelo mira hacia +x. Derecha = +z. Brazos y piernas cuelgan de "pivotes" para animarlos.
-function crearArma3D(nombre){
+// Armas de Pedro (.glb): vienen de pie y medidas a 1,9 m. Para cada una: dónde está el mango
+// (donde cierra el puño) y hacia dónde va la punta, en las coordenadas del archivo; su largo
+// en el juego; y un giro sobre su eje para que el filo corte hacia delante.
+const ARMAS_GLB={
+  cuchillo:{mango:[0,1.5,0],  punta:[0,0,0],     escala:.38,giro:Math.PI/2},
+  espada:  {mango:[0,1.6,-.63],punta:[0,0,.83],  escala:.50,giro:0},
+  hacha:   {mango:[0,.3,0],   punta:[0,1.89,0],  escala:.55,giro:0},
+};
+function crearArmaGLB(nombre){
+  const W=ARMAS_GLB[nombre],src=buscarGLB(nombre);if(!W||!src)return null;
+  const g=new THREE.Group(),mod=src.clone(),mango=new THREE.Vector3(...W.mango);
+  const eje=new THREE.Vector3(...W.punta).sub(mango).normalize();
+  // la punta a +Y local y el mango en el origen: así se coloca igual que cualquier objeto en la mano
+  const q=new THREE.Quaternion().setFromUnitVectors(eje,V_ARRIBA);
+  q.premultiply(new THREE.Quaternion().setFromAxisAngle(V_ARRIBA,W.giro));
+  mod.quaternion.copy(q);mod.scale.setScalar(W.escala);
+  mod.position.copy(mango).applyQuaternion(q).multiplyScalar(-W.escala);
+  mod.traverse(o=>{if(o.isMesh){o.castShadow=true;o.frustumCulled=false;}});
+  g.add(mod);g.userData.glb=true;return g;
+}
+function crearArma3D(nombre,deGLB){
+  if(deGLB){const a=crearArmaGLB(nombre);if(a)return a;}
   const g=new THREE.Group();
   if(nombre==='cuchillo'){const m=caja(.05,.14,.05,'#5a3b1f');m.position.y=-.07;g.add(m);const h=caja(.03,.28,.07,'#d8dde2');h.position.y=-.28;g.add(h);}
   else if(nombre==='espada'){const m=caja(.05,.2,.05,'#5a3b1f');m.position.y=-.1;g.add(m);const gu=caja(.06,.06,.32,'#c9a227');gu.position.y=-.22;g.add(gu);const h=caja(.03,.85,.09,'#e3e8ee');h.position.y=-.67;g.add(h);}
@@ -551,7 +572,7 @@ function cargarModelosGLB(){
   }
 }
 const QX=new THREE.Quaternion(),EUL=new THREE.Euler(),V_ABAJO=new THREE.Vector3(0,-1,0),V_ARRIBA=new THREE.Vector3(0,1,0);
-const _w1=new THREE.Vector3(),_w2=new THREE.Vector3(),_qa=new THREE.Quaternion();
+const _w1=new THREE.Vector3(),_w2=new THREE.Vector3(),_w3=new THREE.Vector3(),_w4=new THREE.Vector3(),_m4=new THREE.Matrix4(),_qa=new THREE.Quaternion();
 function crearModeloGLB(L){
   const root=new THREE.Group(),cu=new THREE.Group();root.add(cu);cu.scale.setScalar(L.escala||1);
   const piel=THREE.SkeletonUtils?THREE.SkeletonUtils.clone(L.glb):L.glb.clone(true);
@@ -563,7 +584,7 @@ function crearModeloGLB(L){
     m.rest[n]={rest:b.quaternion.clone(),pr,prInv:pr.clone().invert()};
   }
   piel.rotation.y=Math.PI/2;cu.add(piel);                 // de mirar a +Z a mirar a +X (convención del juego)
-  if(L.arma){m.arma=crearArma3D(L.arma);m.arma.position.set(0,0,0);cu.add(m.arma);}
+  if(L.arma){m.arma=crearArma3D(L.arma,true);m.arma.position.set(0,0,0);cu.add(m.arma);}
   if(L.escudo){m.escM=crearEscudo3D(L.escudo);cu.add(m.escM);m.escE=crearEscudo3D(L.escudo);m.escE.rotation.z=Math.PI/2;cu.add(m.escE);}
   scene.add(root);return m;
 }
@@ -594,7 +615,22 @@ function animarGLB(m,o){
     _w2.subVectors(_w1,_w2);m.cu.getWorldQuaternion(_qa);_w2.applyQuaternion(_qa.invert()).normalize();
     obj.position.copy(m.cu.worldToLocal(_w1));obj.quaternion.setFromUnitVectors(eje,_w2);
   };
-  if(m.arma&&m.huesos.RightHand)pega(m.arma,'RightHand','RightForeArm',V_ABAJO);
+  if(m.arma&&m.huesos.RightHand){
+    if(!m.arma.userData.glb)pega(m.arma,'RightHand','RightForeArm',V_ABAJO);
+    else{ // empuñada: el puño cierra el mango y la hoja sale perpendicular al antebrazo, hacia delante y arriba
+      pega(m.arma,'RightHand','RightForeArm',V_ABAJO);const f=_w2;      // f: dirección codo→mano
+      _w3.set(.6,1,0);_w3.addScaledVector(f,-_w3.dot(f));               // quitar a "arriba-delante" lo que va a lo largo del brazo
+      if(_w3.lengthSq()<1e-4)_w3.set(1,0,0);_w3.normalize();
+      _w4.crossVectors(_w3,f);
+      if(o.swing>=0){ // al golpear, la muñeca se dobla: la hoja se inclina hacia la línea del brazo y el tajo acaba hacia delante
+        const th=1.1*Math.min(1,o.swing*2.5),c=Math.cos(th),s=Math.sin(th);
+        _v1.copy(_w3).multiplyScalar(c).addScaledVector(f,s);_v2.copy(f).multiplyScalar(c).addScaledVector(_w3,-s);
+        _m4.makeBasis(_w4,_v1,_v2);
+      }else _m4.makeBasis(_w4,_w3,f);
+      m.arma.quaternion.setFromRotationMatrix(_m4);
+      m.arma.position.addScaledVector(f,.08);                            // del hueso de la muñeca al centro del puño
+    }
+  }
   if(m.escM&&m.huesos.LeftHand){
     m.escM.visible=!!o.bloqueando;m.escE.visible=!o.bloqueando;
     if(o.bloqueando)pega(m.escM,'LeftHand','LeftForeArm',V_ARRIBA);
@@ -1337,6 +1373,10 @@ function sincronizar(dt){
   }
   cyp=Math.max(cyp,alturaSuelo(cxp/M,czp/M)+.6);
   cam3.position.set(cxp,cyp,czp);cam3.lookAt(tx,ty,tz);
+  if(camara.fija){ // solo depuración: cámara puesta a mano junto al jugador; p y t en [delante, arriba, derecha] del personaje
+    const f=camara.fija,px=P.x*M,pz=P.y*M,py=alturaSuelo(P.x,P.y),c=Math.cos(P.ang),s=Math.sin(P.ang);
+    const w=v=>[px+v[0]*c-v[2]*s,py+v[1],pz+v[0]*s+v[2]*c],a=w(f.p),b=w(f.t);
+    cam3.position.set(a[0],a[1],a[2]);cam3.lookAt(b[0],b[1],b[2]);}
   sol.position.set(P.x*M+30,60,P.y*M+20);sol.target.position.set(P.x*M,0,P.y*M);
 }
 
