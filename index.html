@@ -48,7 +48,10 @@ h1{font-size:56px;letter-spacing:4px;margin:0 0 4px;color:#e8c56a;text-shadow:0 
 .toast.mal{border-color:#e05050;color:#ffc4c4}
 .toast.grande{font-size:20px;padding:10px 22px;border-width:2px}
 /* ---- modo táctil (móvil) ---- */
-#tactil{position:fixed;inset:0;z-index:8;display:none;touch-action:none}
+#tactil,#tactil *{touch-action:none;-webkit-touch-callout:none}
+#tactil{position:fixed;inset:0;z-index:8;display:none}
+body.tactil-on{touch-action:none;overscroll-behavior:none;-webkit-user-select:none}
+body.tactil-on canvas{touch-action:none}
 body.tactil-on.en-juego #tactil{display:block}
 #zonaMov{position:absolute;left:0;top:0;bottom:0;width:42%}
 #zonaCam{position:absolute;right:0;top:0;bottom:0;width:58%}
@@ -60,7 +63,7 @@ body.tactil-on.en-juego #tactil{display:block}
 .bt.g{width:84px;height:84px;font-size:15px}.bt.m{width:62px;height:62px}.bt.p{width:50px;height:50px;font-size:12px;border-radius:10px}
 #gira{position:fixed;inset:0;z-index:30;background:#0b0805f2;display:none;align-items:center;justify-content:center;text-align:center;font-size:22px;padding:30px}
 @media (orientation:portrait){body.tactil-on.en-juego #gira{display:flex}}
-.soloTactil{display:none}body.tactil-on .soloTactil{display:block}body.tactil-on .soloRaton{display:none}
+.soloTactil,.soloTactilIn{display:none}body.tactil-on .soloTactil{display:block}body.tactil-on .soloTactilIn{display:inline}body.tactil-on .soloRaton{display:none}
 @media (max-height:520px),(max-width:700px){h1{font-size:34px}.sub{margin-bottom:12px}.btn{padding:8px 16px;font-size:15px;min-width:180px}.ayuda{margin-top:10px;font-size:12px}
   .pantalla{justify-content:flex-start;padding:10px 0;overflow:auto}.cartas{gap:10px}.carta{width:150px;padding:8px}.carta canvas{width:120px;height:100px}.carta p{font-size:12px}
   .panel{min-width:0;width:88vw;max-width:88vw;padding:12px 14px;max-height:90vh}.numviejo,.numnuevo{font-size:40px;width:70px;height:70px}#toasts{top:40px}.toast{font-size:13px}}
@@ -88,7 +91,7 @@ body.tactil-on.en-juego #tactil{display:block}
 
 <div id="titulo" class="pantalla">
   <h1>Reinos de la Isla</h1>
-  <div class="sub">(título provisional) · rol medieval 3D</div>
+  <div class="sub">(título provisional) · rol medieval 3D · <span id="version">versión 5</span><span class="soloTactilIn"> · modo móvil</span></div>
   <div id="errorThree" class="sub oculto" style="color:#ff8080;opacity:1">No se ha podido cargar Three.js. El juego necesita conexión a internet la primera vez.</div>
   <button class="btn" id="bNueva">Nueva partida</button>
   <button class="btn" id="bSeguir">Continuar partida</button>
@@ -1658,14 +1661,29 @@ addEventListener('touchstart',activarTactil,{passive:true});
   const R=50,base=$('joyBase'),pomo=$('joyPomo');let joyId=null,jx0=0,jy0=0,camId=null,cx=0,cy=0;
   const pon=(el,x,y)=>{el.style.left=x+'px';el.style.top=y+'px';};
   const captura=(el,id)=>{try{el.setPointerCapture(id);}catch(e){}};
-  $('zonaMov').addEventListener('pointerdown',e=>{if(joyId!==null)return;joyId=e.pointerId;jx0=e.clientX;jy0=e.clientY;captura(e.target,joyId);
+  const usaTouch='ontouchstart' in window,dedo=e=>e.pointerType==='touch'&&usaTouch; // con eventos táctiles, las zonas usan solo esos
+  $('zonaMov').addEventListener('pointerdown',e=>{if(dedo(e)||joyId!==null)return;joyId=e.pointerId;jx0=e.clientX;jy0=e.clientY;captura(e.target,joyId);
     pon(base,jx0,jy0);pon(pomo,jx0,jy0);base.style.display=pomo.style.display='block';});
-  $('zonaMov').addEventListener('pointermove',e=>{if(e.pointerId!==joyId)return;let dx=e.clientX-jx0,dy=e.clientY-jy0;const d=Math.hypot(dx,dy);
+  $('zonaMov').addEventListener('pointermove',e=>{if(dedo(e)||e.pointerId!==joyId)return;let dx=e.clientX-jx0,dy=e.clientY-jy0;const d=Math.hypot(dx,dy);
     if(d>R){dx*=R/d;dy*=R/d;}tactil.mx=dx/R;tactil.my=dy/R;pon(pomo,jx0+dx,jy0+dy);});
-  const finJoy=e=>{if(e.pointerId!==joyId)return;joyId=null;tactil.mx=tactil.my=0;base.style.display=pomo.style.display='none';};
+  const finJoy=e=>{if(dedo(e)||e.pointerId!==joyId)return;joyId=null;tactil.mx=tactil.my=0;base.style.display=pomo.style.display='none';};
   $('zonaMov').addEventListener('pointerup',finJoy);$('zonaMov').addEventListener('pointercancel',finJoy);
-  $('zonaCam').addEventListener('pointerdown',e=>{if(camId!==null)return;camId=e.pointerId;cx=e.clientX;cy=e.clientY;captura(e.target,camId);});
-  $('zonaCam').addEventListener('pointermove',e=>{if(e.pointerId!==camId)return;
+  // respaldo con eventos táctiles (algunos móviles cancelan el puntero aunque el dedo siga)
+  const tz=$('zonaMov');
+  tz.addEventListener('touchstart',e=>{e.preventDefault();const tc=e.changedTouches[0];if(joyId!==null)return;
+    joyId='t'+tc.identifier;jx0=tc.clientX;jy0=tc.clientY;pon(base,jx0,jy0);pon(pomo,jx0,jy0);base.style.display=pomo.style.display='block';},{passive:false});
+  tz.addEventListener('touchmove',e=>{e.preventDefault();for(const tc of e.changedTouches){if('t'+tc.identifier!==joyId)continue;
+    let dx=tc.clientX-jx0,dy=tc.clientY-jy0;const d=Math.hypot(dx,dy);if(d>R){dx*=R/d;dy*=R/d;}tactil.mx=dx/R;tactil.my=dy/R;pon(pomo,jx0+dx,jy0+dy);}},{passive:false});
+  const finT=e=>{for(const tc of e.changedTouches)if('t'+tc.identifier===joyId){joyId=null;tactil.mx=tactil.my=0;base.style.display=pomo.style.display='none';}};
+  tz.addEventListener('touchend',finT);tz.addEventListener('touchcancel',finT);
+  const tcz=$('zonaCam');let camT=null;
+  tcz.addEventListener('touchstart',e=>{e.preventDefault();if(camT!==null)return;const tc=e.changedTouches[0];camT=tc.identifier;cx=tc.clientX;cy=tc.clientY;},{passive:false});
+  tcz.addEventListener('touchmove',e=>{e.preventDefault();for(const tc of e.changedTouches){if(tc.identifier!==camT)continue;
+    camara.yaw+=(tc.clientX-cx)*.0065;camara.pitch=clamp(camara.pitch+(tc.clientY-cy)*.005,-.35,1.1);cx=tc.clientX;cy=tc.clientY;}},{passive:false});
+  const finTC=e=>{for(const tc of e.changedTouches)if(tc.identifier===camT)camT=null;};
+  tcz.addEventListener('touchend',finTC);tcz.addEventListener('touchcancel',finTC);
+  $('zonaCam').addEventListener('pointerdown',e=>{if(dedo(e)||camId!==null)return;camId=e.pointerId;cx=e.clientX;cy=e.clientY;captura(e.target,camId);});
+  $('zonaCam').addEventListener('pointermove',e=>{if(dedo(e)||e.pointerId!==camId)return;
     camara.yaw+=(e.clientX-cx)*.0065;camara.pitch=clamp(camara.pitch+(e.clientY-cy)*.005,-.35,1.1);cx=e.clientX;cy=e.clientY;});
   const finCam=e=>{if(e.pointerId===camId)camId=null;};
   $('zonaCam').addEventListener('pointerup',finCam);$('zonaCam').addEventListener('pointercancel',finCam);
