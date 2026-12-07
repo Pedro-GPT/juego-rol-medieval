@@ -91,7 +91,7 @@ body.tactil-on.en-juego #tactil{display:block}
 
 <div id="titulo" class="pantalla">
   <h1>Reinos de la Isla</h1>
-  <div class="sub">(título provisional) · rol medieval 3D · <span id="version">versión 5</span><span class="soloTactilIn"> · modo móvil</span></div>
+  <div class="sub">(título provisional) · rol medieval 3D · <span id="version">versión 6</span><span class="soloTactilIn"> · modo móvil</span></div>
   <div id="errorThree" class="sub oculto" style="color:#ff8080;opacity:1">No se ha podido cargar Three.js. El juego necesita conexión a internet la primera vez.</div>
   <button class="btn" id="bNueva">Nueva partida</button>
   <button class="btn" id="bSeguir">Continuar partida</button>
@@ -761,6 +761,8 @@ function animarModelo(m,o){
 }
 
 // ================= ENTIDADES =================
+// equipo de una ciudad: 'c' + número (c0, c1…). Devuelve el índice de la ciudad o -1.
+const ciudadDe=eq=>/^c[0-9]+$/.test(eq)?+eq.slice(1):-1,esCiudad=eq=>ciudadDe(eq)>=0;
 function crearEnt(o){
   const e=Object.assign({id:++idSeq,x:0,y:0,r:13,ang:Math.random()*6.28,hp:40,vel:90,dmg:8,alc:34,cdBase:1.1,cd:0,preparar:0,golpeAnim:0,
     hostil:false,alerta:false,equipo:'neutral',slowT:0,veneno:null,objetivo:null,retT:Math.random()*.4,vagT:0,dest:null,giro:Math.random()<.5?1:-1,
@@ -775,7 +777,7 @@ function enemigos(a,b){
   const A=a.equipo,B=b.equipo;if(A===B)return false;
   const guerraC=GUERRA.activa&&GUERRA.activa.fase==='asedio'?'c'+GUERRA.activa.ciudad:null;
   if((A==='inv'&&B===guerraC)||(B==='inv'&&A===guerraC))return true;
-  if((A==='band'&&B[0]==='c')||(B==='band'&&A[0]==='c'))return true;
+  if((A==='band'&&esCiudad(B))||(B==='band'&&esCiudad(A)))return true;
   return false;
 }
 function poblar(){
@@ -881,7 +883,7 @@ function provocar(e){
   e.alerta=true;
   if(e.hostil)return;
   e.hostil=true;
-  if(e.equipo[0]==='c'){for(const o of ENT)if(!o.muerto&&o.equipo===e.equipo&&(o.tipo==='guardia'||o.tipo==='capitan')&&dist(o,e)<420)o.hostil=o.alerta=true;}
+  if(esCiudad(e.equipo)){for(const o of ENT)if(!o.muerto&&o.equipo===e.equipo&&(o.tipo==='guardia'||o.tipo==='capitan')&&dist(o,e)<420)o.hostil=o.alerta=true;}
   if(e.tipo==='misionero'||e.tipo==='herrero'||e.tipo==='capitan'){e.dmg=Math.max(e.dmg,10);}
 }
 function matar(e,deJugador){
@@ -898,8 +900,8 @@ function matar(e,deJugador){
     ganarOro(Math.round(m.oro*factor));ganarXP(Math.round(m.xp*factor));
     malo(m.hecha?'Matar a quien te pagaba para quedarte todo':'Hacer el encargo a medias y traicionar');
     P.mision=null;
-  }else if(e.equipo[0]==='c'){
-    const ci=+e.equipo.slice(1),c=ciudades[ci];
+  }else if(esCiudad(e.equipo)){
+    const ci=ciudadDe(e.equipo),c=ciudades[ci];
     malo('Matar a '+(e.tipo==='civil'?'un vecino':'un '+e.nombre.toLowerCase())+' de '+c.n);
     if(ci===P.casa||ci===P.alistado)lanzarVerdugos('Has matado a gente de tu propio bando');
   }
@@ -910,7 +912,7 @@ function lanzarVerdugos(motivo){
   toast('⚠ '+motivo+'. ¡Un equipo viene a eliminarte!','grande');SND.guerra();
   for(let k=0;k<3;k++){
     const a=Math.random()*6.28,p=libreCerca(P.x+Math.cos(a)*650,P.y+Math.sin(a)*650);
-    crearEnt({tipo:'verdugo',equipo:'caza',hostil:true,alerta:true,x:p.x,y:p.y,hp:70,dmg:12,vel:110,aggro:99999,cdBase:1,nombre:'Verdugo',r:14});
+    crearEnt({tipo:'verdugo',equipo:'ejecucion',hostil:true,alerta:true,x:p.x,y:p.y,hp:70,dmg:12,vel:110,aggro:99999,cdBase:1,nombre:'Verdugo',r:14});
   }
 }
 function golpearJugador(dmg,fuente){
@@ -1011,7 +1013,7 @@ function buscarObjetivo(e){
   if(e.hostil&&!P.muerto){
     const d=dist(e,P),ag=P.agachado&&!P.montado;let ve=d<e.aggro*(ag&&!e.alerta?.55:1);
     if(ve&&!e.alerta&&e.equipo==='band')ve=d<(ag?30:70)||angDiff(Math.atan2(P.y-e.y,P.x-e.x),e.ang)<(ag?.9:1.2); // cono de visión (sigilo)
-    if(e.equipo==='caza')ve=true;
+    if(e.equipo==='ejecucion')ve=true;
     if(ve){
       if(!e.alerta){e.alerta=true;for(const o of ENT)if(o.campo===e.campo&&o.campo!==undefined&&!o.muerto&&dist(o,e)<260)o.alerta=true;}
       best=P;bd=d;
@@ -1028,7 +1030,7 @@ function actualizarEnt(e,dt){
     if(e.llamado&&!P.montado){if(dist(e,P)>40)moverHacia(e,P,e.vel,dt);else e.llamado=false;}
     return;
   }
-  if(e.hostil&&e.equipo[0]==='c'){if(dist(e,P)>900){e.calmT+=dt;if(e.calmT>30){e.hostil=e.alerta=false;e.calmT=0;e.hp=e.maxHp;}}else e.calmT=0;}
+  if(e.hostil&&esCiudad(e.equipo)){if(dist(e,P)>900){e.calmT+=dt;if(e.calmT>30){e.hostil=e.alerta=false;e.calmT=0;e.hp=e.maxHp;}}else e.calmT=0;}
   if(e.alerta&&e.equipo==='band'&&dist(e,P)>650)e.alerta=false;
   e.retT-=dt;if(e.retT<=0){e.retT=.4;e.objetivo=buscarObjetivo(e);}
   const tgt=e.objetivo&&!e.objetivo.muerto?e.objetivo:null;
@@ -1125,7 +1127,7 @@ function cerrarPanel(){$('panel').classList.add('oculto');panelAbierto=false;for
 function toast(t,cl){const d=document.createElement('div');d.className='toast '+(cl||'');d.textContent=t;$('toasts').appendChild(d);setTimeout(()=>d.remove(),cl==='grande'?5000:3500);while($('toasts').children.length>6)$('toasts').firstChild.remove();}
 
 function hablarMisionero(e){
-  const ci=+e.equipo.slice(1),c=ciudades[ci],m=P.mision;
+  const ci=ciudadDe(e.equipo),c=ciudades[ci],m=P.mision;
   if(m&&m.tipo==='entrega'&&m.destino===ci){
     abrirPanel('Noble de '+c.n,'¿Traes el paquete de '+ciudades[m.ciudad].n+'?',[
       {t:'Entregar el paquete',f:completarMision},
@@ -1143,7 +1145,7 @@ function hablarMisionero(e){
     {t:'Aceptar',f:()=>{P.mision=nm;toast('Encargo aceptado');SND.aviso();}},{t:'Rechazar'}]);
 }
 function hablarCapitan(e){
-  const ci=+e.equipo.slice(1),c=ciudades[ci];
+  const ci=ciudadDe(e.equipo),c=ciudades[ci];
   const txt='Capitán de la guardia de <b>'+c.n+'</b>.<br>Vives en: <b>'+ciudades[P.casa].n+'</b>. Si atacan tu ciudad, te reclutarán obligatoriamente.';
   if(P.alistado===ci)abrirPanel('Cuartel de '+c.n,txt+'<br>Sirves en este ejército.',[{t:'Licenciarme',f:()=>{P.alistado=-1;toast('Ya no estás en el ejército');}},{t:'Adiós'}]);
   else abrirPanel('Cuartel de '+c.n,txt+(P.alistado>=0?'<br>Ahora sirves a '+ciudades[P.alistado].n+'.':''),[
@@ -1314,7 +1316,7 @@ function buscarCerca(){
 }
 function interactuar(){
   const c=P.cerca;if(!c)return;
-  if(c.tipo==='herrero')abrirHerreria(+c.ref.equipo.slice(1));
+  if(c.tipo==='herrero')abrirHerreria(ciudadDe(c.ref.equipo));
   else if(c.tipo==='capitan')hablarCapitan(c.ref);
   else if(c.tipo==='misionero')hablarMisionero(c.ref);
   else if(c.tipo==='cofre'){
@@ -1362,7 +1364,7 @@ function actualizar(dt){
   for(const e of ENT){
     if(e.muerto){e.muerteT+=dt;continue;}
     if(e===caballo&&P.montado)continue;
-    if(e.equipo==='caza'||e.equipo==='inv'||Math.abs(e.x-P.x)<1500&&Math.abs(e.y-P.y)<1100)actualizarEnt(e,dtm);
+    if(e.equipo==='ejecucion'||e.equipo==='inv'||Math.abs(e.x-P.x)<1500&&Math.abs(e.y-P.y)<1100)actualizarEnt(e,dtm);
   }
   ENT=ENT.filter(e=>{if(e.muerto&&e.muerteT>15&&e!==caballo){quitarModelo(e.modelo);if(e.def)REAP.push({def:e.def,t:120});return false;}return true;});
   for(const r of REAP){r.t-=dt;if(r.t<=0)crearEnt(Object.assign({},r.def)).def=r.def;}
@@ -1386,14 +1388,14 @@ function morir(){
 function revivir(){
   const c=ciudades[P.casa];P.muerto=false;P.hp=vidaMax();P.invul=2;P.enMuro=false;P.montado=false;
   P.x=px(c.x0+14);P.y=px(c.y0+11);
-  for(const e of ENT)if(e.equipo==='caza'){e.muerto=true;e.muerteT=99;}
-  for(const e of ENT)if(e.hostil&&e.equipo[0]==='c'){e.hostil=e.alerta=false;e.hp=e.maxHp;}
+  for(const e of ENT)if(e.equipo==='ejecucion'){e.muerto=true;e.muerteT=99;}
+  for(const e of ENT)if(e.hostil&&esCiudad(e.equipo)){e.hostil=e.alerta=false;e.hp=e.maxHp;}
   $('muerte').classList.add('oculto');estado='juego';
 }
 
 // ================= SINCRONIZAR 3D =================
 function lookEnt(e){
-  const cc=e.equipo[0]==='c'?ciudades[+e.equipo.slice(1)].col:null;
+  const cc=esCiudad(e.equipo)?ciudades[ciudadDe(e.equipo)].col:null;
   switch(e.tipo){
     case 'guardia':return {cuerpo:'#8d8f94',pantalon:'#55575c',capa:cc,casco:'#5b5e63',arma:'espada'};
     case 'civil':return {cuerpo:e.color,pantalon:'#4a3a2a'};
@@ -1546,7 +1548,7 @@ function dibujarHUD(){
   const obj=objetivoMision();
   if(obj){g.fillStyle='#ffd75a';g.beginPath();g.arc(mx+obj.x*k,my+obj.y*k,4,0,7);g.fill();}
   if(!P.montado){g.fillStyle='#c08040';g.fillRect(mx+caballo.x*k-2,my+caballo.y*k-2,4,4);}
-  for(const e of ENT)if(!e.muerto&&(e.equipo==='caza'||e.equipo==='inv')){g.fillStyle='#ff3030';g.fillRect(mx+e.x*k-1.5,my+e.y*k-1.5,3,3);}
+  for(const e of ENT)if(!e.muerto&&(e.equipo==='ejecucion'||e.equipo==='inv')){g.fillStyle='#ff3030';g.fillRect(mx+e.x*k-1.5,my+e.y*k-1.5,3,3);}
   g.save();g.translate(mx+P.x*k,my+P.y*k);g.rotate(P.ang);g.fillStyle='#fff';g.beginPath();g.moveTo(6,0);g.lineTo(-4,-4);g.lineTo(-4,4);g.fill();g.restore();
   if(obj){
     g.font='14px Georgia';g.textAlign='left';const w=Math.max(mw,g.measureText(obj.txt).width+16);
@@ -1714,7 +1716,12 @@ addEventListener('blur',()=>{for(const k in teclas)teclas[k]=false;raton.izq=rat
 // ================= BUCLE =================
 generarMundo();construirMundo3D();cargarModelosGLB();actualizarTitulo();
 let ultimo=performance.now();
+let avisoError=0;
 function bucle(now){
+  requestAnimationFrame(bucle); // se pide el siguiente fotograma primero: un error no puede congelar el juego
+  try{bucleFotograma(now);}catch(err){console.error(err);if(now-avisoError>5000){avisoError=now;toast('Error interno: '+err.message,'mal');}}
+}
+function bucleFotograma(now){
   const dt=Math.min(.05,(now-ultimo)/1000);ultimo=now;
   if(estado==='juego'&&!panelAbierto&&!mapaGrande)actualizar(dt);
   if(P&&estado!=='titulo'&&estado!=='eleccion'){sincronizar(dt);renderer.render(scene,cam3);}
@@ -1723,7 +1730,6 @@ function bucle(now){
     if(j){const tx=P.clase==='arquero'?'Arco<br>(mantén)':'Escudo';const bc=$('btCubrir');if(bc.dataset.t!==tx){bc.innerHTML=tx;bc.dataset.t=tx;}}
     if(!j){raton.izq=false;if(raton.der)soltarDer();for(const b of document.querySelectorAll('#tactil .bt.on'))if(b.dataset.a!=='correr')b.classList.remove('on');}}
   dibujarHUD();
-  requestAnimationFrame(bucle);
 }
 requestAnimationFrame(bucle);
 window.__RM={get P(){return P;},get ENT(){return ENT;},ciudades:()=>ciudades,campos:()=>campos,GUERRA:()=>GUERRA,iniciarGuerra,ganarXP,aspecto,vidaMax,camara,dispararJugador,alturaSuelo,raton,teclas,tactil,activarTactil};
