@@ -65,7 +65,7 @@ h1{font-size:56px;letter-spacing:4px;margin:0 0 4px;color:#e8c56a;text-shadow:0 
   <div class="ayuda">
     <b>Clic</b> en el juego para controlar la cámara con el ratón · <b>WASD</b> moverse<br>
     <b>clic izquierdo</b> atacar (arquero: cuchillo) · <b>clic derecho</b> mantener: escudo (cuerpo a cuerpo) o tensar el arco 1,5 s y soltar (arquero)<br>
-    <b>E</b> hablar / abrir cofres · <b>H</b> montar, bajar o llamar al caballo · <b>1 2 3</b> cambiar arma · <b>M</b> mapa · <b>Esc</b> menú de juego
+    <b>E</b> hablar / abrir cofres · <b>Mayús</b> correr · <b>C</b> agacharse · <b>H</b> montar, bajar o llamar al caballo · <b>1 2 3</b> cambiar arma · <b>M</b> mapa · <b>Esc</b> menú de juego
   </div>
 </div>
 
@@ -496,7 +496,16 @@ function crearArma3D(nombre,deGLB){
   else if(nombre==='hacha'){const m=caja(.06,1.05,.06,'#6b4420');m.position.y=-.4;g.add(m);const h=caja(.32,.36,.05,'#b8bec6');h.position.set(.14,-.82,0);g.add(h);}
   g.position.y=-.64;return g;
 }
-function crearEscudo3D(n){
+// Escudos de Pedro (.glb): de pie, con la cara delantera hacia +Z del archivo. alto = metros en el juego.
+const ESCUDOS_GLB={1:{clave:'escudo',alto:.75,centro:.92},2:{clave:'escudo2',alto:.9,centro:.95},3:{clave:'escudo3',alto:1.1,centro:.95}};
+function crearEscudo3D(n,deGLB){
+  const E=ESCUDOS_GLB[n],src=deGLB&&E&&buscarGLB(E.clave);
+  if(src){ // el grupo queda con la cara mirando al frente del personaje (+X) y el centro del escudo en el origen
+    const g=new THREE.Group(),mod=src.clone(),s=E.alto/1.9;
+    mod.scale.setScalar(s);mod.rotation.y=Math.PI/2;mod.position.set(0,-E.centro*s,0);
+    mod.traverse(o=>{if(o.isMesh){o.castShadow=true;o.frustumCulled=false;}});
+    g.add(mod);g.userData.glb=true;return g;
+  }
   const g=new THREE.Group();
   if(n===3){const b=caja(1,.06,.6,'#e8c56a');g.add(b);const r=caja(.92,.08,.52,'#9b1c1c');g.add(r);const bo=caja(.2,.12,.2,'#e8c56a');g.add(bo);}
   else{const c=new THREE.Mesh(geo('esc'+n,()=>new THREE.CylinderGeometry(n===1?.33:.37,n===1?.33:.37,.06,18)),mat(n===1?'#7a5230':'#8d9096'));c.castShadow=true;g.add(c);
@@ -583,9 +592,17 @@ function crearModeloGLB(L){
     const pr=new THREE.Quaternion();b.parent.getWorldQuaternion(pr);
     m.rest[n]={rest:b.quaternion.clone(),pr,prInv:pr.clone().invert()};
   }
-  piel.rotation.y=Math.PI/2;cu.add(piel);                 // de mirar a +Z a mirar a +X (convención del juego)
+  // hacia dónde apunta cada hueso del brazo en postura de T (para poder decir "apunta aquí" en vez de dar ángulos)
+  for(const [n,h] of [['RightArm','RightForeArm'],['RightForeArm','RightHand'],['LeftArm','LeftForeArm'],['LeftForeArm','LeftHand'],
+                      ['RightUpLeg','RightLeg'],['LeftUpLeg','LeftLeg'],['Hips','Spine2']]){
+    const a=m.huesos[n],b=m.huesos[h];if(!a||!b)continue;
+    m.rest[n].d0=b.getWorldPosition(new THREE.Vector3()).sub(a.getWorldPosition(new THREE.Vector3())).normalize();
+  }
+  m.piel=piel;m.pose={};
+  piel.rotation.y=Math.PI/2;cu.add(piel);                // de mirar a +Z a mirar a +X (convención del juego)
   if(L.arma){m.arma=crearArma3D(L.arma,true);m.arma.position.set(0,0,0);cu.add(m.arma);}
-  if(L.escudo){m.escM=crearEscudo3D(L.escudo);cu.add(m.escM);m.escE=crearEscudo3D(L.escudo);m.escE.rotation.z=Math.PI/2;cu.add(m.escE);}
+  if(L.escudo){m.escM=crearEscudo3D(L.escudo,true);cu.add(m.escM);m.escE=crearEscudo3D(L.escudo,true);cu.add(m.escE);
+    if(m.escE.userData.glb)m.escE.rotation.y=Math.PI;else{m.escE.rotation.z=Math.PI/2;m.escM.quaternion.setFromUnitVectors(V_ARRIBA,new THREE.Vector3(1,0,0));}}
   scene.add(root);return m;
 }
 // Gira un hueso con una rotación dada en el espacio del modelo (X izquierda, Y arriba, Z delante)
@@ -594,20 +611,55 @@ function rotarHueso(m,n,ax,ay,az){
   QX.setFromEuler(EUL.set(ax,ay,az,'XYZ'));
   b.quaternion.copy(s.prInv).multiply(QX).multiply(s.pr).multiply(s.rest);
 }
+// Pone un hueso apuntando hacia dir (espacio del modelo: X izquierda, Y arriba, Z delante), sea cual sea
+// la postura del hueso padre. Así se describe una postura con direcciones ("antebrazo al frente") y no con ángulos.
+const _qp=new THREE.Quaternion(),_qr=new THREE.Quaternion(),_qw=new THREE.Quaternion(),_vd=new THREE.Vector3();
+function apuntar(m,n,dir){
+  const b=m.huesos[n],s=m.rest[n];if(!b||!s.d0)return;
+  _qr.setFromUnitVectors(s.d0,_vd.copy(dir).normalize());
+  _qw.copy(_qr).multiply(s.pr).multiply(s.rest);                       // giro buscado del hueso respecto al modelo
+  b.parent.getWorldQuaternion(_qp);_qp.premultiply(m.qPielInv);        // giro actual del padre respecto al modelo
+  b.quaternion.copy(_qp.invert()).multiply(_qw);
+}
+// Posturas del brazo derecho: [momento del golpe 0..1, brazo, antebrazo]. Golpe en diagonal desde el hombro derecho.
+const V3=(x,y,z)=>new THREE.Vector3(x,y,z);
+const GUARDIA_U=V3(-.2,-.95,.2),GUARDIA_F=V3(-.05,.15,1);               // espada delante, hoja arriba
+const GOLPE=[[0,GUARDIA_U,GUARDIA_F],
+  [.3,V3(-.7,.6,-.35),V3(-.25,.9,-.35)],   // prepara: brazo arriba por el lado derecho, lejos de la cabeza; hoja atrás
+  [.6,V3(-.25,.1,1),V3(.15,-.3,1)],        // tajo: brazo estirado al frente
+  [1,V3(.05,-.55,.8),V3(.4,-.65,.55)]];    // remate: cruza por delante, abajo a la izquierda
+function poseGolpe(t,U,F){
+  let i=0;while(i<GOLPE.length-2&&t>GOLPE[i+1][0])i++;
+  const a=GOLPE[i],b=GOLPE[i+1],k=Math.min(1,Math.max(0,(t-a[0])/(b[0]-a[0]))),e=k*k*(3-2*k);
+  U.copy(a[1]).lerp(b[1],e);F.copy(a[2]).lerp(b[2],e);
+}
+function suavizar(m,clave,dest,a){const v=m.pose[clave];if(!v){m.pose[clave]=dest.clone().normalize();return m.pose[clave];}return v.lerp(dest,a).normalize();}
+const _U=new THREE.Vector3(),_F=new THREE.Vector3(),_U2=new THREE.Vector3(),_F2=new THREE.Vector3();
 function animarGLB(m,o){
-  if(o.andando)m.fase+=o.dt*9;
-  const s=o.andando?Math.sin(m.fase):0;
-  if(o.muerto){m.cu.rotation.z=Math.max(m.cu.rotation.z-o.dt*4,-Math.PI/2);m.cu.position.y=.2;}else{m.cu.rotation.z=0;m.cu.position.y=0;}
+  const corre=o.corriendo&&o.andando,agacha=o.agachado&&!o.montado;
+  if(o.andando)m.fase+=o.dt*(corre?13:agacha?6:9);
+  const s=o.andando?Math.sin(m.fase):0,A=corre?1.6:agacha?.6:1; // A: amplitud del paso
+  const esc=m.cu.scale.x;
+  if(o.muerto){m.cu.rotation.z=Math.max(m.cu.rotation.z-o.dt*4,-Math.PI/2);m.cu.position.y=.2;}
+  else{m.cu.rotation.z=0;m.pose.baja=(m.pose.baja||0)+((agacha?-.3*esc:0)-(m.pose.baja||0))*Math.min(1,o.dt*10);m.cu.position.y=m.pose.baja;}
+  // tronco: se inclina un poco al correr y bastante al agacharse
+  rotarHueso(m,'Spine2',agacha?.35:corre?.15:0,0,0);
   // piernas
   if(o.montado){rotarHueso(m,'LeftUpLeg',-1.3,0,-.35);rotarHueso(m,'RightUpLeg',-1.3,0,.35);rotarHueso(m,'LeftLeg',1.3,0,0);rotarHueso(m,'RightLeg',1.3,0,0);}
-  else{rotarHueso(m,'LeftUpLeg',-.7*s,0,0);rotarHueso(m,'RightUpLeg',.7*s,0,0);rotarHueso(m,'LeftLeg',.8*Math.max(0,s),0,0);rotarHueso(m,'RightLeg',.8*Math.max(0,-s),0,0);}
-  // brazo derecho (arma): de la postura de T a colgar, y levantado hacia delante para golpear
-  let alzarD;
-  if(o.swing>=0)alzarD=-3.5+o.swing*2.9;else if(o.preparar)alzarD=-3.4;else alzarD=m.arma?-.35+.4*s:.5*s;
-  rotarHueso(m,'RightArm',alzarD,0,1.25);rotarHueso(m,'RightForeArm',-.35,0,0);
-  // brazo izquierdo (escudo)
-  if(o.bloqueando){rotarHueso(m,'LeftArm',-1.45,-.35,-1.25);rotarHueso(m,'LeftForeArm',0,-.9,0);}
-  else{rotarHueso(m,'LeftArm',-.5*s,0,-1.25);rotarHueso(m,'LeftForeArm',-.25,0,0);}
+  else if(agacha){rotarHueso(m,'LeftUpLeg',-1-.3*s,0,0);rotarHueso(m,'RightUpLeg',-1+.3*s,0,0);rotarHueso(m,'LeftLeg',1.6,0,0);rotarHueso(m,'RightLeg',1.6,0,0);}
+  else{rotarHueso(m,'LeftUpLeg',-.6*A*s,0,0);rotarHueso(m,'RightUpLeg',.6*A*s,0,0);rotarHueso(m,'LeftLeg',.8*A*Math.max(0,s),0,0);rotarHueso(m,'RightLeg',.8*A*Math.max(0,-s),0,0);}
+  m.root.updateMatrixWorld(true);m.piel.getWorldQuaternion(m.qPielInv=m.qPielInv||new THREE.Quaternion());m.qPielInv.invert();
+  const golpe=o.swing>=0||o.preparar,a=1-Math.exp(-o.dt*(golpe?40:12));
+  // brazo derecho (arma)
+  if(o.swing>=0)poseGolpe(o.swing,_U,_F);
+  else if(o.preparar)poseGolpe(.3,_U,_F);
+  else if(m.arma){_U.copy(GUARDIA_U);_U.z+=(corre?.3:.12)*s;_F.copy(GUARDIA_F);}
+  else{_U.set(-.12,-1,(corre?.6:.3)*s);_F.set(-.05,-.85,.35+(corre?.6:.25)*s);}       // brazo suelto, balanceo al andar
+  apuntar(m,'RightArm',suavizar(m,'RU',_U,a));apuntar(m,'RightForeArm',suavizar(m,'RF',_F,a));
+  // brazo izquierdo: con escudo, cruzado delante del pecho; si no, suelto
+  if(o.bloqueando){_U2.set(.35,-.3,.88);_F2.set(-.8,.15,.58);}
+  else{_U2.set(.12,-1,-(corre?.6:.3)*s);_F2.set(.05,-.85,.35-(corre?.6:.25)*s);}
+  apuntar(m,'LeftArm',suavizar(m,'LU',_U2,o.bloqueando?1-Math.exp(-o.dt*25):a));apuntar(m,'LeftForeArm',suavizar(m,'LF',_F2,o.bloqueando?1-Math.exp(-o.dt*25):a));
   // armas y escudo siguen a las manos
   m.root.updateMatrixWorld(true);
   const pega=(obj,mano,codo,eje)=>{
@@ -622,8 +674,10 @@ function animarGLB(m,o){
       _w3.set(.6,1,0);_w3.addScaledVector(f,-_w3.dot(f));               // quitar a "arriba-delante" lo que va a lo largo del brazo
       if(_w3.lengthSq()<1e-4)_w3.set(1,0,0);_w3.normalize();
       _w4.crossVectors(_w3,f);
-      if(o.swing>=0){ // al golpear, la muñeca se dobla: la hoja se inclina hacia la línea del brazo y el tajo acaba hacia delante
-        const th=1.1*Math.min(1,o.swing*2.5),c=Math.cos(th),s=Math.sin(th);
+      // al golpear, la muñeca se estira: la hoja sigue la línea del brazo (atrás al preparar, al frente en el tajo)
+      m.pose.th=(m.pose.th||0)+((golpe?1.2:0)-(m.pose.th||0))*(1-Math.exp(-o.dt*(golpe?30:10)));
+      if(m.pose.th>.01){
+        const th=m.pose.th,c=Math.cos(th),s=Math.sin(th);
         _v1.copy(_w3).multiplyScalar(c).addScaledVector(f,s);_v2.copy(f).multiplyScalar(c).addScaledVector(_w3,-s);
         _m4.makeBasis(_w4,_v1,_v2);
       }else _m4.makeBasis(_w4,_w3,f);
@@ -633,8 +687,11 @@ function animarGLB(m,o){
   }
   if(m.escM&&m.huesos.LeftHand){
     m.escM.visible=!!o.bloqueando;m.escE.visible=!o.bloqueando;
-    if(o.bloqueando)pega(m.escM,'LeftHand','LeftForeArm',V_ARRIBA);
-    m.huesos.Spine2.getWorldPosition(_w1);const p=m.cu.worldToLocal(_w1);m.escE.position.set(p.x-.28,p.y-.1,p.z);
+    if(o.bloqueando){ // el escudo va siempre de frente y recto, con el centro en el puño y un poco por delante
+      const q=m.escM.quaternion.clone();pega(m.escM,'LeftHand','LeftForeArm',V_ARRIBA);m.escM.quaternion.copy(q);
+      m.escM.position.x+=m.escM.userData.glb?.1:.06;m.escM.position.z+=.07*m.cu.scale.x;m.escM.position.y-=.06*m.cu.scale.x; // algo más al centro del pecho
+    }
+    m.huesos.Spine2.getWorldPosition(_w1);const p=m.cu.worldToLocal(_w1);m.escE.position.set(p.x-(m.escE.userData.glb?.22:.28),p.y-.1,p.z);
   }
 }
 
@@ -835,7 +892,11 @@ function atacarMelee(){
   const nombre=P.clase==='arquero'?'cuchillo':P.armaMelee,a=ARMAS[nombre],est=P.armas[nombre];
   if(P.cdT>0)return;
   if(!est||est.reparando>0){toast(a.nombre+': está en la herrería');P.cdT=.4;return;}
-  P.cdT=a.cd/multVel();P.swingT=.25;SND.aire();
+  // el golpe dura según el arma (cuchillo rápido, hacha lenta) y el daño llega a mitad del tajo, no al hacer clic
+  P.swingDur=Math.min(.75,Math.max(.3,a.cd*.85))/multVel();P.cdT=Math.max(a.cd/multVel(),P.swingDur);P.swingT=P.swingDur;P.golpePend=nombre;SND.aire();
+}
+function golpeMelee(nombre){
+  const a=ARMAS[nombre],est=P.armas[nombre];if(!est)return;
   let dmg=a.dmg*multFuerza()*(1+(est.mejora||0));if(est.dur<=0)dmg*=.5;
   let dio=false;
   for(const e of ENT){
@@ -914,8 +975,8 @@ function moverHacia(e,p,spd,dt){const a=Math.atan2(p.y-e.y,p.x-e.x);e.ang=a;move
 function buscarObjetivo(e){
   let best=null,bd=e.aggro;
   if(e.hostil&&!P.muerto){
-    const d=dist(e,P);let ve=d<e.aggro;
-    if(ve&&!e.alerta&&e.equipo==='band')ve=d<70||angDiff(Math.atan2(P.y-e.y,P.x-e.x),e.ang)<1.2; // cono de visión (sigilo)
+    const d=dist(e,P),ag=P.agachado&&!P.montado;let ve=d<e.aggro*(ag&&!e.alerta?.55:1);
+    if(ve&&!e.alerta&&e.equipo==='band')ve=d<(ag?30:70)||angDiff(Math.atan2(P.y-e.y,P.x-e.x),e.ang)<(ag?.9:1.2); // cono de visión (sigilo)
     if(e.equipo==='caza')ve=true;
     if(ve){
       if(!e.alerta){e.alerta=true;for(const o of ENT)if(o.campo===e.campo&&o.campo!==undefined&&!o.muerto&&dist(o,e)<260)o.alerta=true;}
@@ -1244,12 +1305,14 @@ function actualizarJugador(dt){
   P.ang=camara.yaw;
   P.bloqueando=P.clase==='cuerpo'&&raton.der;
   if(P.clase==='arquero'&&raton.der){if(!P.tensando){P.tensando=true;P.tensT=0;}P.tensT+=dt;}
-  let spd=95*multVel();if(P.montado)spd*=2.1;if(P.bloqueando)spd*=.5;if(P.tensando)spd*=.6;
+  P.corriendo=!!teclas.shift&&f>0&&!P.bloqueando&&!P.tensando;if(P.corriendo)P.agachado=false;
+  let spd=95*multVel();if(P.montado)spd*=2.1;if(P.corriendo)spd*=P.montado?1.35:1.75;if(P.agachado&&!P.montado)spd*=.5;if(P.bloqueando)spd*=.5;if(P.tensando)spd*=.6;
   const ax=P.x,ay=P.y;
   moverEnt(P,dx*spd*dt,dy*spd*dt);
   P.andando=Math.hypot(P.x-ax,P.y-ay)>.2;
   if(P.montado){caballo.x=P.x;caballo.y=P.y;caballo.ang=P.ang;}
-  if(P.cdT>0)P.cdT-=dt;if(P.swingT>0)P.swingT-=dt;if(P.invul>0)P.invul-=dt;
+  if(P.cdT>0)P.cdT-=dt;if(P.swingT>0)P.swingT-=dt;
+  if(P.golpePend&&(P.swingT<=0||1-P.swingT/P.swingDur>=.55)){const n=P.golpePend;P.golpePend=null;golpeMelee(n);}if(P.invul>0)P.invul-=dt;
   if(raton.izq)atacarMelee();
   buscarCerca();
 }
@@ -1320,7 +1383,7 @@ function sincronizar(dt){
   const bP=baseDe(P)+(P.montado?1.05:0);
   P.modelo.root.position.set(P.x*M,bP,P.y*M);P.modelo.root.rotation.y=-P.ang;
   P.modelo.root.visible=!(P.invul>0&&Math.floor(tiempo*12)%2);
-  animarModelo(P.modelo,{dt,andando:P.andando&&!P.montado,swing:P.swingT>0?1-P.swingT/.25:-1,bloqueando:P.bloqueando,apuntando:P.tensando,tension:P.tensando?Math.min(1,P.tensT/1.5):0,muerto:P.muerto,montado:P.montado});
+  animarModelo(P.modelo,{dt,andando:P.andando&&!P.montado,corriendo:P.corriendo,agachado:P.agachado,swing:P.swingT>0?1-P.swingT/(P.swingDur||.25):-1,bloqueando:P.bloqueando,apuntando:P.tensando,tension:P.tensando?Math.min(1,P.tensT/1.5):0,muerto:P.muerto,montado:P.montado});
   if(!P.modelo.glb){if(P.montado){P.modelo.pI.rotation.x=-.9;P.modelo.pD.rotation.x=.9;}else{P.modelo.pI.rotation.x=0;P.modelo.pD.rotation.x=0;}}
   // resto
   const cx=P.x,cyy=P.y;
@@ -1362,7 +1425,7 @@ function sincronizar(dt){
   if(decor.reliquia.visible)decor.reliquia.position.set(m.obj.x*M,alturaSuelo(m.obj.x,m.obj.y),m.obj.y*M);
   // cámara en tercera persona, por encima del hombro derecho
   const dcam=(P.montado?7.5:5.2)*(camara.zoom||1),cyw=Math.cos(camara.yaw+(camara.giroDebug||0)),syw=Math.sin(camara.yaw+(camara.giroDebug||0)),cp=Math.cos(camara.pitch),sp=Math.sin(camara.pitch);
-  const tx=P.x*M-syw*.75,tz=P.y*M+cyw*.75,ty=bP+1.75;
+  const tx=P.x*M-syw*.75,tz=P.y*M+cyw*.75;camara.alto=(camara.alto||1.75)+((P.agachado&&!P.montado?1.3:1.75)-(camara.alto||1.75))*.15;const ty=bP+camara.alto;
   let cxp=tx-cyw*cp*dcam,czp=tz-syw*cp*dcam,cyp=ty+sp*dcam;
   // si hay muro, casa o árbol entre el personaje y la cámara, la cámara se acerca
   for(let k=.25;k<=1.001;k+=.05){
@@ -1520,6 +1583,7 @@ addEventListener('keydown',e=>{
   teclas[k]=true;
   if(k==='e')interactuar();
   if(k==='h')caballoTecla();
+  if(k==='c'&&!P.montado&&!P.muerto){P.agachado=!P.agachado;toast(P.agachado?'Agachado: más lento y más difícil de ver':'De pie');}
   if(k==='m')mapaGrande=!mapaGrande;
   if(k==='1'||k==='2'||k==='3'){
     const lista=P.clase==='cuerpo'?['cuchillo','espada','hacha']:['arco basico','arco de veneno','arco de hielo'],n=lista[+k-1];
@@ -1563,7 +1627,7 @@ function bucle(now){
   requestAnimationFrame(bucle);
 }
 requestAnimationFrame(bucle);
-window.__RM={get P(){return P;},get ENT(){return ENT;},ciudades:()=>ciudades,campos:()=>campos,GUERRA:()=>GUERRA,iniciarGuerra,ganarXP,aspecto,vidaMax,camara,dispararJugador,alturaSuelo};
+window.__RM={get P(){return P;},get ENT(){return ENT;},ciudades:()=>ciudades,campos:()=>campos,GUERRA:()=>GUERRA,iniciarGuerra,ganarXP,aspecto,vidaMax,camara,dispararJugador,alturaSuelo,raton,teclas};
 })();
 </script>
 </body>
