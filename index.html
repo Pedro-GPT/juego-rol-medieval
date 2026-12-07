@@ -47,6 +47,23 @@ h1{font-size:56px;letter-spacing:4px;margin:0 0 4px;color:#e8c56a;text-shadow:0 
 .toast.bien{border-color:#7fd36f;color:#c9f5bf}
 .toast.mal{border-color:#e05050;color:#ffc4c4}
 .toast.grande{font-size:20px;padding:10px 22px;border-width:2px}
+/* ---- modo táctil (móvil) ---- */
+#tactil{position:fixed;inset:0;z-index:8;display:none;touch-action:none}
+body.tactil-on.en-juego #tactil{display:block}
+#zonaMov{position:absolute;left:0;top:0;bottom:0;width:42%}
+#zonaCam{position:absolute;right:0;top:0;bottom:0;width:58%}
+#joyBase,#joyPomo{position:absolute;border-radius:50%;pointer-events:none;display:none}
+#joyBase{width:120px;height:120px;margin:-60px 0 0 -60px;background:#ffffff1c;border:2px solid #ffffff55}
+#joyPomo{width:54px;height:54px;margin:-27px 0 0 -27px;background:#ffffff66;border:2px solid #fff9}
+.bt{position:absolute;border-radius:50%;background:#2b1f12aa;border:2px solid #c99a4acc;color:#f3e9d2;font:bold 13px Georgia,serif;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.1;touch-action:none;-webkit-user-select:none}
+.bt.on{background:#c99a4acc;color:#2b1f12}
+.bt.g{width:84px;height:84px;font-size:15px}.bt.m{width:62px;height:62px}.bt.p{width:50px;height:50px;font-size:12px;border-radius:10px}
+#gira{position:fixed;inset:0;z-index:30;background:#0b0805f2;display:none;align-items:center;justify-content:center;text-align:center;font-size:22px;padding:30px}
+@media (orientation:portrait){body.tactil-on.en-juego #gira{display:flex}}
+.soloTactil{display:none}body.tactil-on .soloTactil{display:block}body.tactil-on .soloRaton{display:none}
+@media (max-height:520px),(max-width:700px){h1{font-size:34px}.sub{margin-bottom:12px}.btn{padding:8px 16px;font-size:15px;min-width:180px}.ayuda{margin-top:10px;font-size:12px}
+  .pantalla{justify-content:flex-start;padding:10px 0;overflow:auto}.cartas{gap:10px}.carta{width:150px;padding:8px}.carta canvas{width:120px;height:100px}.carta p{font-size:12px}
+  .panel{min-width:0;width:88vw;max-width:88vw;padding:12px 14px;max-height:90vh}.numviejo,.numnuevo{font-size:40px;width:70px;height:70px}#toasts{top:40px}.toast{font-size:13px}}
 @keyframes tin{from{opacity:0;transform:translateY(-8px)}to{opacity:1}}
 </style>
 </head>
@@ -55,6 +72,19 @@ h1{font-size:56px;letter-spacing:4px;margin:0 0 4px;color:#e8c56a;text-shadow:0 
 <canvas id="hud"></canvas>
 <div id="toasts"></div>
 <div id="panel" class="panel oculto"></div>
+<div id="tactil">
+  <div id="zonaMov"></div><div id="zonaCam"></div><div id="joyBase"></div><div id="joyPomo"></div>
+  <div class="bt p" data-a="menu" style="left:12px;top:12px">☰<br>Menú</div>
+  <div class="bt p" data-a="mapa" style="left:70px;top:12px">Mapa</div>
+  <div class="bt g" data-a="atacar" style="right:22px;bottom:30px">Atacar</div>
+  <div class="bt m" data-a="cubrir" id="btCubrir" style="right:120px;bottom:22px">Escudo</div>
+  <div class="bt m" data-a="correr" style="right:40px;bottom:128px">Correr</div>
+  <div class="bt m" data-a="agachar" style="right:120px;bottom:100px">Agachar</div>
+  <div class="bt m" data-a="accion" style="right:190px;bottom:150px">Acción<br>(E)</div>
+  <div class="bt p" data-a="caballo" style="right:268px;bottom:112px">Caballo</div>
+  <div class="bt p" data-a="arma" style="right:268px;bottom:50px">Arma</div>
+</div>
+<div id="gira">Gira el móvil en horizontal para jugar ↻</div>
 
 <div id="titulo" class="pantalla">
   <h1>Reinos de la Isla</h1>
@@ -62,7 +92,8 @@ h1{font-size:56px;letter-spacing:4px;margin:0 0 4px;color:#e8c56a;text-shadow:0 
   <div id="errorThree" class="sub oculto" style="color:#ff8080;opacity:1">No se ha podido cargar Three.js. El juego necesita conexión a internet la primera vez.</div>
   <button class="btn" id="bNueva">Nueva partida</button>
   <button class="btn" id="bSeguir">Continuar partida</button>
-  <div class="ayuda">
+  <div class="ayuda soloTactil"><b>Móvil:</b> pulgar izquierdo para moverte (donde pongas el dedo sale el joystick) · arrastra a la derecha para mirar · botones: Atacar, Escudo/Arco (mantener), Correr, Agachar, Acción, Caballo, Arma, Mapa y Menú.</div>
+  <div class="ayuda soloRaton">
     <b>Clic</b> en el juego para controlar la cámara con el ratón · <b>WASD</b> moverse<br>
     <b>clic izquierdo</b> atacar (arquero: cuchillo) · <b>clic derecho</b> mantener: escudo (cuerpo a cuerpo) o tensar el arco 1,5 s y soltar (arquero)<br>
     <b>E</b> hablar / abrir cofres · <b>Mayús</b> correr · <b>C</b> agacharse · <b>H</b> montar, bajar o llamar al caballo · <b>1 2 3</b> cambiar arma · <b>M</b> mapa · <b>Esc</b> menú de juego
@@ -190,7 +221,7 @@ let ENT=[],PROY=[],PART=[],TXT=[],REAP=[],idSeq=0;
 let P=null,caballo=null;
 let GUERRA={prox:240,activa:null};
 let sueldoT=120,guardarT=30,avisoLento=false,flashRojo=0;
-const teclas={},raton={izq:false,der:false};
+const teclas={},raton={izq:false,der:false},tactil={on:false,mx:0,my:0,correr:false};
 const camara={yaw:0,pitch:.35,bloqueada:false};
 
 // ================= GENERACIÓN DEL MUNDO =================
@@ -316,7 +347,7 @@ const scene=new THREE.Scene();
 scene.background=new THREE.Color('#9cc9f0');scene.fog=new THREE.Fog('#9cc9f0',70,190);
 const cam3=new THREE.PerspectiveCamera(62,1,.1,500);
 const hemi=new THREE.HemisphereLight('#cfe3ff','#4a5a2a',.75);scene.add(hemi);
-const sol=new THREE.DirectionalLight('#fff1d6',.85);sol.castShadow=true;sol.shadow.mapSize.set(2048,2048);
+const sol=new THREE.DirectionalLight('#fff1d6',.85);sol.castShadow=true;sol.shadow.mapSize.set(matchMedia('(pointer:coarse)').matches?1024:2048,matchMedia('(pointer:coarse)').matches?1024:2048);
 Object.assign(sol.shadow.camera,{left:-35,right:35,top:35,bottom:-35,near:1,far:120});sol.shadow.bias=-.0008;
 scene.add(sol);scene.add(sol.target);
 function ajustar(){VW=innerWidth;VH=innerHeight;renderer.setSize(VW,VH);hud.width=VW;hud.height=VH;cam3.aspect=VW/VH;cam3.updateProjectionMatrix();}
@@ -830,7 +861,7 @@ function iniciarPartida(clase,datos){
   quitarModelo(P.modelo);P.modelo=null;P.claveModelo='';
   camara.yaw=-Math.PI/2;camara.pitch=.35;
   estado='juego';['titulo','eleccion','muerte'].forEach(i=>$(i).classList.add('oculto'));
-  toast('Vives en '+c.n+'. Haz clic para controlar la cámara. Esc: menú de juego.');
+  toast('Vives en '+c.n+'. '+(tactil.on?'Pulgar izquierdo para moverte, arrastra a la derecha para mirar.':'Haz clic para controlar la cámara. Esc: menú de juego.'));
 }
 
 // ================= COMBATE =================
@@ -1299,14 +1330,16 @@ function caballoTecla(){
 // ================= ACTUALIZACIÓN =================
 function actualizarJugador(dt){
   if(P.muerto)return;
-  const f=(teclas.w||teclas.arrowup?1:0)-(teclas.s||teclas.arrowdown?1:0),l=(teclas.d||teclas.arrowright?1:0)-(teclas.a||teclas.arrowleft?1:0);
+  const f=clamp((teclas.w||teclas.arrowup?1:0)-(teclas.s||teclas.arrowdown?1:0)-tactil.my,-1,1),l=clamp((teclas.d||teclas.arrowright?1:0)-(teclas.a||teclas.arrowleft?1:0)+tactil.mx,-1,1);
+  const fuerzaJoy=Math.min(1,Math.hypot(tactil.mx,tactil.my)),soloJoy=fuerzaJoy>0&&!(teclas.w||teclas.s||teclas.a||teclas.d||teclas.arrowup||teclas.arrowdown||teclas.arrowleft||teclas.arrowright);
   const cy=Math.cos(camara.yaw),sy=Math.sin(camara.yaw);
   let dx=cy*f-sy*l,dy=sy*f+cy*l;const n=Math.hypot(dx,dy);if(n){dx/=n;dy/=n;}
   P.ang=camara.yaw;
   P.bloqueando=P.clase==='cuerpo'&&raton.der;
   if(P.clase==='arquero'&&raton.der){if(!P.tensando){P.tensando=true;P.tensT=0;}P.tensT+=dt;}
-  P.corriendo=!!teclas.shift&&f>0&&!P.bloqueando&&!P.tensando;if(P.corriendo)P.agachado=false;
+  P.corriendo=!!(teclas.shift||tactil.correr)&&f>.3&&!P.bloqueando&&!P.tensando;if(P.corriendo)P.agachado=false;
   let spd=95*multVel();if(P.montado)spd*=2.1;if(P.corriendo)spd*=P.montado?1.35:1.75;if(P.agachado&&!P.montado)spd*=.5;if(P.bloqueando)spd*=.5;if(P.tensando)spd*=.6;
+  if(soloJoy&&fuerzaJoy<.25)spd=0;else if(soloJoy)spd*=Math.min(1,fuerzaJoy*1.15); // joystick: poco empuje = andar despacio
   const ax=P.x,ay=P.y;
   moverEnt(P,dx*spd*dt,dy*spd*dt);
   P.andando=Math.hypot(P.x-ax,P.y-ay)>.2;
@@ -1487,23 +1520,23 @@ function dibujarHUD(){
     g.fillText(a.fase==='llamada'?'⚔ GUERRA: '+ciudades[a.atacante].n+' ataca '+c.n+' — vuelve en '+Math.ceil(a.t)+' s':'⚔ ASEDIO DE '+c.n.toUpperCase()+' — quedan '+n+' invasores'+(c.cerrada?' · puertas cerradas ('+Math.ceil(a.abrirT)+' s)':''),VW/2,P.puntos?66:46);
   }
   // hexágono de vida (abajo a la izquierda)
-  const hx=74,hy=VH-78,hr=56,col=CLASES[P.clase].color,fr=clamp(P.hp/vidaMax(),0,1);
+  const hr=tactil.on?40:56,hx=hr+18,hy=VH-hr-22,col=CLASES[P.clase].color,fr=clamp(P.hp/vidaMax(),0,1);
   hexagono(g,hx,hy,hr);g.fillStyle='#000b';g.fill();
   g.save();hexagono(g,hx,hy,hr);g.clip();g.fillStyle=col;g.fillRect(hx-hr,hy+hr-2*hr*fr,2*hr,2*hr*fr);g.restore();
   hexagono(g,hx,hy,hr);g.strokeStyle='#fff';g.lineWidth=3;g.stroke();
-  g.fillStyle='#fff';g.textAlign='center';g.font='bold 24px Georgia';g.fillText(Math.ceil(Math.max(0,P.hp)),hx,hy+4);
+  g.fillStyle='#fff';g.textAlign='center';g.font='bold '+(tactil.on?19:24)+'px Georgia';g.fillText(Math.ceil(Math.max(0,P.hp)),hx,hy+4);
   g.font='12px Georgia';g.fillText('/ '+vidaMax(),hx,hy+20);
-  g.textAlign='left';g.font='15px Georgia';let ly=VH-112;
-  const linea=t=>{g.fillStyle='#000a';g.fillRect(146,ly-15,280,21);g.fillStyle='#f3e9d2';g.fillText(t,152,ly);ly+=24;};
+  const tl=tactil.on,lx=hx+hr+16;g.textAlign='left';g.font=(tl?13:15)+'px Georgia';let ly=VH-(tl?86:112);
+  const linea=t=>{g.fillStyle='#000a';g.fillRect(lx,ly-(tl?13:15),tl?210:280,tl?18:21);g.fillStyle='#f3e9d2';g.fillText(t,lx+6,ly);ly+=tl?20:24;};
   linea('Oro: '+P.oro);
   const estTxt=n=>{const s=P.armas[n];return s.reparando>0?'en la herrería ('+Math.ceil(s.reparando)+' s)':Math.round(s.dur)+' %';};
   if(P.clase==='cuerpo')linea('Arma: '+ARMAS[P.armaMelee].nombre+' · '+estTxt(P.armaMelee));
   else{linea('Arco: '+ARMAS[P.arco].nombre+' · '+estTxt(P.arco));linea('Cuchillo · '+estTxt('cuchillo'));}
   linea(P.montado?'A caballo (H para bajar)':'A pie (H: caballo)');
   if(P.cerca){g.font='bold 16px Georgia';g.textAlign='center';const w=g.measureText(P.cerca.txt).width+24;g.fillStyle='#000b';g.fillRect(VW/2-w/2,VH-140,w,28);g.fillStyle='#ffe27a';g.fillText(P.cerca.txt,VW/2,VH-120);}
-  if(!camara.bloqueada&&estado==='juego'&&!panelAbierto){g.font='bold 18px Georgia';g.textAlign='center';g.fillStyle='#000b';g.fillRect(VW/2-170,VH/2+40,340,30);g.fillStyle='#fff';g.fillText('Haz clic para controlar la cámara',VW/2,VH/2+61);}
+  if(!camara.bloqueada&&!tactil.on&&estado==='juego'&&!panelAbierto){g.font='bold 18px Georgia';g.textAlign='center';g.fillStyle='#000b';g.fillRect(VW/2-170,VH/2+40,340,30);g.fillStyle='#fff';g.fillText('Haz clic para controlar la cámara',VW/2,VH/2+61);}
   // minimapa
-  const mw=Math.min(210,VW*.3),mh=mw*H/W,mx=VW-mw-12,my=12;
+  const mw=tactil.on?Math.min(130,VW*.2):Math.min(210,VW*.3),mh=mw*H/W,mx=VW-mw-12,my=12;
   g.fillStyle='#000a';g.fillRect(mx-3,my-3,mw+6,mh+6);g.drawImage(mini,mx,my,mw,mh);
   const k=mw/(W*T);
   for(const c of ciudades){g.strokeStyle=c.col;g.lineWidth=2;g.strokeRect(mx+c.x0*T*k,my+c.y0*T*k,c.w*T*k,c.h*T*k);}
@@ -1569,8 +1602,8 @@ function montarCartas(){
   }
   rc.dispose();
 }
-$('bNueva').onclick=()=>{iniciarAudio();$('titulo').classList.add('oculto');$('eleccion').classList.remove('oculto');estado='eleccion';montarCartas();};
-$('bSeguir').onclick=()=>{iniciarAudio();const d=cargarGuardado();if(d)iniciarPartida(d.clase,d);};
+$('bNueva').onclick=()=>{iniciarAudio();pantallaCompleta();$('titulo').classList.add('oculto');$('eleccion').classList.remove('oculto');estado='eleccion';montarCartas();};
+$('bSeguir').onclick=()=>{iniciarAudio();pantallaCompleta();const d=cargarGuardado();if(d)iniciarPartida(d.clase,d);};
 $('bVolver').onclick=()=>{$('eleccion').classList.add('oculto');$('titulo').classList.remove('oculto');estado='titulo';};
 $('bRevivir').onclick=revivir;
 
@@ -1580,16 +1613,23 @@ addEventListener('keydown',e=>{
   if(estado!=='juego')return;
   if(k==='escape'){if(panelAbierto)cerrarPanel();else if(mapaGrande)mapaGrande=false;else menuJuego();e.preventDefault();return;}
   if(panelAbierto)return;
-  teclas[k]=true;
+  teclas[k]=true;accionTecla(k);
+});
+const listaArmas=()=>P.clase==='cuerpo'?['cuchillo','espada','hacha']:['arco basico','arco de veneno','arco de hielo'];
+function accionTecla(k){ // lo que hace cada tecla; los botones táctiles llaman a lo mismo
   if(k==='e')interactuar();
   if(k==='h')caballoTecla();
   if(k==='c'&&!P.montado&&!P.muerto){P.agachado=!P.agachado;toast(P.agachado?'Agachado: más lento y más difícil de ver':'De pie');}
   if(k==='m')mapaGrande=!mapaGrande;
   if(k==='1'||k==='2'||k==='3'){
-    const lista=P.clase==='cuerpo'?['cuchillo','espada','hacha']:['arco basico','arco de veneno','arco de hielo'],n=lista[+k-1];
+    const n=listaArmas()[+k-1];
     if(P.armas[n]){if(P.clase==='cuerpo')P.armaMelee=n;else P.arco=n;toast('Equipas: '+ARMAS[n].nombre);}else toast('No tienes '+ARMAS[n].nombre.toLowerCase()+'. Cómprala en una herrería.');
   }
-});
+}
+function soltarDer(){ // soltar el escudo o la cuerda del arco
+  raton.der=false;
+  if(P&&P.tensando){if(P.tensT>=1.5&&!P.muerto&&estado==='juego')dispararJugador();else if(estado==='juego')flotar(P.x,P.y,2.2,'Tensa 1,5 s','#ccc');P.tensando=false;P.tensT=0;}
+}
 addEventListener('keyup',e=>{teclas[e.key.toLowerCase()]=false;});
 document.addEventListener('pointerlockchange',()=>{
   camara.bloqueada=document.pointerLockElement===cv;
@@ -1601,18 +1641,56 @@ addEventListener('mousemove',e=>{
   camara.yaw+=e.movementX*.0026;camara.pitch=clamp(camara.pitch+e.movementY*.0022,-.35,1.1);
 });
 cv.addEventListener('mousedown',e=>{
-  iniciarAudio();if(estado!=='juego'||panelAbierto)return;
+  iniciarAudio();if(estado!=='juego'||panelAbierto||tactil.on)return;
   if(!camara.bloqueada){cv.requestPointerLock();return;}
   if(e.button===0)raton.izq=true;if(e.button===2)raton.der=true;
 });
 addEventListener('mouseup',e=>{
   if(e.button===0)raton.izq=false;
-  if(e.button===2){
-    raton.der=false;
-    if(P&&P.tensando){if(P.tensT>=1.5&&!P.muerto&&estado==='juego')dispararJugador();else if(estado==='juego')flotar(P.x,P.y,2.2,'Tensa 1,5 s','#ccc');P.tensando=false;P.tensT=0;}
-  }
+  if(e.button===2)soltarDer();
 });
 addEventListener('contextmenu',e=>e.preventDefault());
+// ---- modo táctil: joystick a la izquierda, cámara arrastrando a la derecha, botones ----
+function activarTactil(){if(tactil.on)return;tactil.on=true;document.body.classList.add('tactil-on');renderer.setPixelRatio(Math.min(1.5,devicePixelRatio));ajustar();}
+if(matchMedia('(pointer:coarse)').matches&&navigator.maxTouchPoints>0)activarTactil();
+addEventListener('touchstart',activarTactil,{passive:true});
+(()=>{
+  const R=50,base=$('joyBase'),pomo=$('joyPomo');let joyId=null,jx0=0,jy0=0,camId=null,cx=0,cy=0;
+  const pon=(el,x,y)=>{el.style.left=x+'px';el.style.top=y+'px';};
+  const captura=(el,id)=>{try{el.setPointerCapture(id);}catch(e){}};
+  $('zonaMov').addEventListener('pointerdown',e=>{if(joyId!==null)return;joyId=e.pointerId;jx0=e.clientX;jy0=e.clientY;captura(e.target,joyId);
+    pon(base,jx0,jy0);pon(pomo,jx0,jy0);base.style.display=pomo.style.display='block';});
+  $('zonaMov').addEventListener('pointermove',e=>{if(e.pointerId!==joyId)return;let dx=e.clientX-jx0,dy=e.clientY-jy0;const d=Math.hypot(dx,dy);
+    if(d>R){dx*=R/d;dy*=R/d;}tactil.mx=dx/R;tactil.my=dy/R;pon(pomo,jx0+dx,jy0+dy);});
+  const finJoy=e=>{if(e.pointerId!==joyId)return;joyId=null;tactil.mx=tactil.my=0;base.style.display=pomo.style.display='none';};
+  $('zonaMov').addEventListener('pointerup',finJoy);$('zonaMov').addEventListener('pointercancel',finJoy);
+  $('zonaCam').addEventListener('pointerdown',e=>{if(camId!==null)return;camId=e.pointerId;cx=e.clientX;cy=e.clientY;captura(e.target,camId);});
+  $('zonaCam').addEventListener('pointermove',e=>{if(e.pointerId!==camId)return;
+    camara.yaw+=(e.clientX-cx)*.0065;camara.pitch=clamp(camara.pitch+(e.clientY-cy)*.005,-.35,1.1);cx=e.clientX;cy=e.clientY;});
+  const finCam=e=>{if(e.pointerId===camId)camId=null;};
+  $('zonaCam').addEventListener('pointerup',finCam);$('zonaCam').addEventListener('pointercancel',finCam);
+  for(const b of document.querySelectorAll('#tactil .bt')){
+    const a=b.dataset.a;
+    b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();iniciarAudio();if(estado!=='juego'||panelAbierto||!P)return;captura(b,e.pointerId);
+      if(a==='atacar'){raton.izq=true;b.classList.add('on');}
+      else if(a==='cubrir'){raton.der=true;b.classList.add('on');}
+      else if(a==='correr'){tactil.correr=!tactil.correr;b.classList.toggle('on',tactil.correr);}
+      else if(a==='agachar')accionTecla('c');
+      else if(a==='accion')accionTecla('e');
+      else if(a==='caballo')accionTecla('h');
+      else if(a==='mapa')accionTecla('m');
+      else if(a==='menu')menuJuego();
+      else if(a==='arma'){const l=listaArmas(),act=P.clase==='cuerpo'?P.armaMelee:P.arco;
+        for(let i=1;i<=3;i++){const n=l[(l.indexOf(act)+i)%3];if(P.armas[n]){if(n!==act)accionTecla(String(l.indexOf(n)+1));else toast('No tienes otra arma. Cómprala en una herrería.');break;}}}
+    });
+    const fin=()=>{if(a==='atacar'){raton.izq=false;b.classList.remove('on');}if(a==='cubrir'&&raton.der){soltarDer();b.classList.remove('on');}};
+    b.addEventListener('pointerup',fin);b.addEventListener('pointercancel',fin);
+  }
+})();
+// pantalla completa y horizontal al empezar a jugar en el móvil (si el navegador lo permite)
+function pantallaCompleta(){if(!tactil.on)return;const d=document.documentElement;
+  try{const p=d.requestFullscreen?d.requestFullscreen():d.webkitRequestFullscreen&&d.webkitRequestFullscreen();
+    if(p&&p.then)p.then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})).catch(()=>{});}catch(e){}}
 addEventListener('blur',()=>{for(const k in teclas)teclas[k]=false;raton.izq=raton.der=false;});
 
 // ================= BUCLE =================
@@ -1623,11 +1701,14 @@ function bucle(now){
   if(estado==='juego'&&!panelAbierto&&!mapaGrande)actualizar(dt);
   if(P&&estado!=='titulo'&&estado!=='eleccion'){sincronizar(dt);renderer.render(scene,cam3);}
   else{renderer.setClearColor('#0b0805');renderer.clear();}
+  if(tactil.on){const j=estado==='juego'&&!panelAbierto&&!!P;document.body.classList.toggle('en-juego',j);
+    if(j){const tx=P.clase==='arquero'?'Arco<br>(mantén)':'Escudo';const bc=$('btCubrir');if(bc.dataset.t!==tx){bc.innerHTML=tx;bc.dataset.t=tx;}}
+    if(!j){raton.izq=false;if(raton.der)soltarDer();for(const b of document.querySelectorAll('#tactil .bt.on'))if(b.dataset.a!=='correr')b.classList.remove('on');}}
   dibujarHUD();
   requestAnimationFrame(bucle);
 }
 requestAnimationFrame(bucle);
-window.__RM={get P(){return P;},get ENT(){return ENT;},ciudades:()=>ciudades,campos:()=>campos,GUERRA:()=>GUERRA,iniciarGuerra,ganarXP,aspecto,vidaMax,camara,dispararJugador,alturaSuelo,raton,teclas};
+window.__RM={get P(){return P;},get ENT(){return ENT;},ciudades:()=>ciudades,campos:()=>campos,GUERRA:()=>GUERRA,iniciarGuerra,ganarXP,aspecto,vidaMax,camara,dispararJugador,alturaSuelo,raton,teclas,tactil,activarTactil};
 })();
 </script>
 </body>

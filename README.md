@@ -6,6 +6,10 @@ O abrir `index.html` con doble clic. Necesita **internet** para cargar Three.js 
 Diseño completo y decisiones: [docs/diseno.md](docs/diseno.md).
 
 ## Controles
+**Móvil (se activa solo en pantallas táctiles, en horizontal):** pulgar izquierdo en cualquier punto de la mitad izquierda = joystick; arrastrar en la derecha = mirar; botones Atacar, Escudo/Arco (mantener), Correr (activa/desactiva), Agachar, Acción (E), Caballo, Arma (cambia a la siguiente que tengas), Mapa y Menú. Al empezar pide pantalla completa.
+
+**Ordenador:**
+
 | Tecla | Acción |
 |---|---|
 | Clic en el juego | capturar el ratón para mover la cámara (Esc lo suelta y abre el menú) |
