@@ -91,7 +91,7 @@ body.tactil-on.en-juego #tactil{display:block}
 
 <div id="titulo" class="pantalla">
   <h1>Reinos de la Isla</h1>
-  <div class="sub">(título provisional) · rol medieval 3D · <span id="version">versión 12</span><span class="soloTactilIn"> · modo móvil</span></div>
+  <div class="sub">(título provisional) · rol medieval 3D · <span id="version">versión 13</span><span class="soloTactilIn"> · modo móvil</span></div>
   <div id="errorThree" class="sub oculto" style="color:#ff8080;opacity:1">No se ha podido cargar Three.js. El juego necesita conexión a internet la primera vez.</div>
   <button class="btn" id="bNueva">Nueva partida</button>
   <button class="btn" id="bSeguir">Continuar partida</button>
@@ -208,7 +208,10 @@ const LOOK={
   'arquero': {cuerpo:'#4d6b33',pantalon:'#3b2a1a'},
   'arquero2':{cuerpo:'#3f5f2a',pantalon:'#2f2418',capa:'#2f4f1f',capucha:'#2f4f1f'},
   'arquero3':{cuerpo:'#2d2d2d',pantalon:'#1a1a1a',capa:'#4a0e0e',capucha:'#1a1a1a',ojos:'#ff2020',escala:1.05},
-  'arquero4':{cuerpo:'#e6f2dc',pantalon:'#8a9a7a',capa:'#c9a227',capucha:'#e6f2dc',escala:1.05}
+  'arquero4':{cuerpo:'#e6f2dc',pantalon:'#8a9a7a',capa:'#c9a227',capucha:'#e6f2dc',escala:1.05},
+  // NPC: vecinos de las ciudades
+  'campesino':       {cuerpo:'#7a6a4a',pantalon:'#4a3a2a'},
+  'ciudadano adulto':{cuerpo:'#5a6a8a',pantalon:'#3a3a4a'}
 };
 const STATS=[
   {k:'fuerza',n:'Fuerza',d:c=>c==='cuerpo'?'+10 % de daño. Cambia tu aspecto.':'+20 % de daño. Cambia tu aspecto.'},
@@ -862,7 +865,7 @@ function poblar(){
       def({tipo:'guardia',equipo:eq,x:px(x0+gx),y:px(y0+gy),hp:60,dmg:10,vel:80,radio:20,nombre:'Guardia'});
     for(let k=0;k<6;k++){
       let tx,ty;do{tx=x0+rint(2,w-3);ty=y0+rint(2,h-3);}while(tiles[ty*W+tx]!==TL.SUELO);
-      def({tipo:'civil',equipo:eq,x:px(tx),y:px(ty),hp:25,vel:50,radio:140,color:pick(['#8a6a4a','#6a7a5a','#7a5a6a','#9a8060','#5a6a8a']),nombre:'Vecino'});
+      def({tipo:'civil',equipo:eq,x:px(tx),y:px(ty),hp:25,vel:50,radio:140,color:pick(['#8a6a4a','#6a7a5a','#7a5a6a','#9a8060','#5a6a8a']),aspecto:pick(['campesino','ciudadano adulto']),nombre:'Vecino'});
     }
   }
   for(const c of campos)poblarCampo(c);
@@ -1468,7 +1471,7 @@ function lookEnt(e){
   const cc=esCiudad(e.equipo)?ciudades[ciudadDe(e.equipo)].col:null;
   switch(e.tipo){
     case 'guardia':return {cuerpo:'#8d8f94',pantalon:'#55575c',capa:cc,casco:'#5b5e63',arma:'espada'};
-    case 'civil':return {cuerpo:e.color,pantalon:'#4a3a2a'};
+    case 'civil':{const L=Object.assign({cuerpo:e.color,pantalon:'#4a3a2a'},LOOK[e.aspecto]);L.glb=buscarGLB(e.aspecto||'');return L;}
     case 'herrero':return {cuerpo:'#5a3b22',pantalon:'#3a2a1a',cabeza:'#d9a77c',arma:'hacha'};
     case 'capitan':return {cuerpo:'#c9d1db',pantalon:'#7a828c',capa:cc,casco:'#e8c56a',arma:'espada'};
     case 'misionero':return {cuerpo:'#6c3483',pantalon:'#3b1a4a',capa:'#3b1a4a',excl:true};
