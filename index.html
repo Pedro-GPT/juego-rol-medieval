@@ -91,7 +91,7 @@ body.tactil-on.en-juego #tactil{display:block}
 
 <div id="titulo" class="pantalla">
   <h1>Reinos de la Isla</h1>
-  <div class="sub">(título provisional) · rol medieval 3D · <span id="version">versión 6</span><span class="soloTactilIn"> · modo móvil</span></div>
+  <div class="sub">(título provisional) · rol medieval 3D · <span id="version">versión 7</span><span class="soloTactilIn"> · modo móvil</span></div>
   <div id="errorThree" class="sub oculto" style="color:#ff8080;opacity:1">No se ha podido cargar Three.js. El juego necesita conexión a internet la primera vez.</div>
   <button class="btn" id="bNueva">Nueva partida</button>
   <button class="btn" id="bSeguir">Continuar partida</button>
@@ -532,6 +532,23 @@ function crearArma3D(nombre,deGLB){
 }
 // Escudos de Pedro (.glb): de pie, con la cara delantera hacia +Z del archivo. alto = metros en el juego.
 const ESCUDOS_GLB={1:{clave:'escudo',alto:.75,centro:.92},2:{clave:'escudo2',alto:.9,centro:.95},3:{clave:'escudo3',alto:1.1,centro:.95}};
+// Arco de Pedro (.glb): uno para todos los arqueros (lo que cambia son las flechas). En el archivo va de pie
+// (1,9 m), con la panza hacia +X, la cuerda recta en x=-.146 y el agarre en (.18, .95, 0).
+const ARCO_GLB={agarre:[.18,.95,0],alto:1.35};
+function crearArcoGLB(){
+  const src=buscarGLB('arco');if(!src)return null;
+  const g=new THREE.Group(),mod=src.clone(),s=ARCO_GLB.alto/1.9;
+  mod.scale.setScalar(s);mod.position.set(...ARCO_GLB.agarre).multiplyScalar(-s);  // agarre en el origen, panza al frente (+X)
+  mod.traverse(o=>{if(o.isMesh){o.castShadow=true;o.frustumCulled=false;}});
+  g.add(mod);g.userData.glb=true;return g;
+}
+function crearFlecha3D(){ // asta a lo largo de +Y, con la cola en el origen
+  const g=new THREE.Group();
+  const asta=new THREE.Mesh(geo('asta2',()=>new THREE.CylinderGeometry(.008,.008,.75,5)),mat('#c8a874'));asta.position.y=.375;g.add(asta);
+  const punta=new THREE.Mesh(geo('punta',()=>new THREE.ConeGeometry(.022,.07,4)),mat('#9aa0a6'));punta.position.y=.78;g.add(punta);
+  for(const r of [0,Math.PI/2]){const p=caja(.004,.1,.04,'#e9e2d0');p.position.y=.07;p.rotation.y=r;g.add(p);}
+  g.visible=false;return g;
+}
 function crearEscudo3D(n,deGLB){
   const E=ESCUDOS_GLB[n],src=deGLB&&E&&buscarGLB(E.clave);
   if(src){ // el grupo queda con la cara mirando al frente del personaje (+X) y el centro del escudo en el origen
@@ -637,6 +654,7 @@ function crearModeloGLB(L){
   if(L.arma){m.arma=crearArma3D(L.arma,true);m.arma.position.set(0,0,0);cu.add(m.arma);}
   if(L.escudo){m.escM=crearEscudo3D(L.escudo,true);cu.add(m.escM);m.escE=crearEscudo3D(L.escudo,true);cu.add(m.escE);
     if(m.escE.userData.glb)m.escE.rotation.y=Math.PI;else{m.escE.rotation.z=Math.PI/2;m.escM.quaternion.setFromUnitVectors(V_ARRIBA,new THREE.Vector3(1,0,0));}}
+  if(L.arco){m.arcoG=crearArcoGLB();if(m.arcoG){cu.add(m.arcoG);m.flechaG=crearFlecha3D();cu.add(m.flechaG);}}
   scene.add(root);return m;
 }
 // Gira un hueso con una rotación dada en el espacio del modelo (X izquierda, Y arriba, Z delante)
@@ -669,6 +687,8 @@ function poseGolpe(t,U,F){
 }
 function suavizar(m,clave,dest,a){const v=m.pose[clave];if(!v){m.pose[clave]=dest.clone().normalize();return m.pose[clave];}return v.lerp(dest,a).normalize();}
 const _U=new THREE.Vector3(),_F=new THREE.Vector3(),_U2=new THREE.Vector3(),_F2=new THREE.Vector3();
+const _TU=V3(-.6,.05,-.8).normalize(),_TF=V3(.71,.22,.65).normalize(); // cuerda tensada: codo atrás y afuera, mano en la barbilla
+const _a1=new THREE.Vector3(),_a2=new THREE.Vector3(),_qArco=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),-.12);
 function animarGLB(m,o){
   const corre=o.corriendo&&o.andando,agacha=o.agachado&&!o.montado;
   if(o.andando)m.fase+=o.dt*(corre?13:agacha?6:9);
@@ -687,11 +707,14 @@ function animarGLB(m,o){
   // brazo derecho (arma)
   if(o.swing>=0)poseGolpe(o.swing,_U,_F);
   else if(o.preparar)poseGolpe(.3,_U,_F);
+  else if(o.apuntando&&m.arcoG){const k=o.tension||0;                // tensar: la mano derecha va de la cuerda a la barbilla
+    _U.set(.15,.05,1).lerp(_TU,k);_F.set(.2,.05,1).lerp(_TF,k);}
   else if(m.arma){_U.copy(GUARDIA_U);_U.z+=(corre?.3:.12)*s;_F.copy(GUARDIA_F);}
   else{_U.set(-.12,-1,(corre?.6:.3)*s);_F.set(-.05,-.85,.35+(corre?.6:.25)*s);}       // brazo suelto, balanceo al andar
   apuntar(m,'RightArm',suavizar(m,'RU',_U,a));apuntar(m,'RightForeArm',suavizar(m,'RF',_F,a));
   // brazo izquierdo: con escudo, cruzado delante del pecho; si no, suelto
   if(o.bloqueando){_U2.set(.35,-.3,.88);_F2.set(-.8,.15,.58);}
+  else if(o.apuntando&&m.arcoG){_U2.set(.12,.08,1);_F2.set(.04,.08,1);}   // brazo del arco estirado al frente
   else{_U2.set(.12,-1,-(corre?.6:.3)*s);_F2.set(.05,-.85,.35-(corre?.6:.25)*s);}
   apuntar(m,'LeftArm',suavizar(m,'LU',_U2,o.bloqueando?1-Math.exp(-o.dt*25):a));apuntar(m,'LeftForeArm',suavizar(m,'LF',_F2,o.bloqueando?1-Math.exp(-o.dt*25):a));
   // armas y escudo siguen a las manos
@@ -726,6 +749,16 @@ function animarGLB(m,o){
       m.escM.position.x+=m.escM.userData.glb?.1:.06;m.escM.position.z+=.07*m.cu.scale.x;m.escM.position.y-=.06*m.cu.scale.x; // algo más al centro del pecho
     }
     m.huesos.Spine2.getWorldPosition(_w1);const p=m.cu.worldToLocal(_w1);m.escE.position.set(p.x-(m.escE.userData.glb?.22:.28),p.y-.1,p.z);
+  }
+  if(m.arcoG&&m.huesos.LeftHand){ // el arco va siempre de pie en el puño izquierdo, con la panza al frente
+    pega(m.arcoG,'LeftHand','LeftForeArm',V_ARRIBA);m.arcoG.position.addScaledVector(_w2,.13*m.cu.scale.x); // de la muñeca al centro del puño
+    if(o.apuntando)m.arcoG.quaternion.copy(_qArco);else m.arcoG.quaternion.identity();
+    const fl=m.flechaG;fl.visible=!!o.apuntando&&o.tension>0;
+    if(fl.visible){ // la cola en la mano derecha y la flecha apoyada en el arco, hacia delante
+      m.huesos.RightHand.getWorldPosition(_w2);const cola=m.cu.worldToLocal(_a2.copy(_w2));
+      _w3.copy(m.arcoG.position).sub(cola);if(_w3.lengthSq()<1e-4)_w3.set(1,0,0);_w3.normalize();
+      fl.position.copy(cola);fl.quaternion.setFromUnitVectors(V_ARRIBA,_w3);
+    }
   }
 }
 
