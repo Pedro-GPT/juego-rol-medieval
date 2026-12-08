@@ -91,7 +91,7 @@ body.tactil-on.en-juego #tactil{display:block}
 
 <div id="titulo" class="pantalla">
   <h1>Reinos de la Isla</h1>
-  <div class="sub">(título provisional) · rol medieval 3D · <span id="version">versión 11</span><span class="soloTactilIn"> · modo móvil</span></div>
+  <div class="sub">(título provisional) · rol medieval 3D · <span id="version">versión 12</span><span class="soloTactilIn"> · modo móvil</span></div>
   <div id="errorThree" class="sub oculto" style="color:#ff8080;opacity:1">No se ha podido cargar Three.js. El juego necesita conexión a internet la primera vez.</div>
   <button class="btn" id="bNueva">Nueva partida</button>
   <button class="btn" id="bSeguir">Continuar partida</button>
@@ -703,8 +703,9 @@ function brazoA(m,hombro,codo,mano,T,polo,U,F){
 const _POLO_CUERDA=V3(-1,.2,-.35),_t1=new THREE.Vector3(),_t2=new THREE.Vector3();
 const _qArcoAbajo=(()=>{const y=V3(.82,-.57,0).normalize(),x=V3(0,0,1),z=new THREE.Vector3().crossVectors(x,y);  // punta al suelo por delante, panza hacia la pierna
   return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,z));})();
-// a la espalda: plano contra ella (arco y cuerda pegados a la espalda), en diagonal, con la panza hacia arriba a la izquierda
-const _AE_X=V3(0,.6,-.8),_AE_Y=V3(0,.8,.6),_qArcoEspalda=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(_AE_X,_AE_Y,V3(1,0,0)));
+// a la espalda: plano contra ella (arco y cuerda pegados a la espalda), casi vertical y centrado sobre la columna, con la panza hacia arriba a la izquierda
+const ARCO_ESPALDA_Z=-.17;
+const _AE_X=V3(0,.17,-.985).normalize(),_AE_Y=V3(0,.985,.17).normalize(),_qArcoEspalda=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(_AE_X,_AE_Y,V3(1,0,0)));
 const _a1=new THREE.Vector3(),_a2=new THREE.Vector3(),_qArco=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),-.12);
 function animarGLB(m,o){
   const corre=o.corriendo&&o.andando,agacha=o.agachado&&!o.montado;
@@ -782,8 +783,8 @@ function animarGLB(m,o){
     m.huesos.Spine2.getWorldPosition(_w1);const p=m.cu.worldToLocal(_w1);m.escE.position.set(p.x-(m.escE.userData.glb?.22:.28),p.y-.1,p.z);
   }
   if(m.arcoG&&m.arcoEspalda&&m.huesos.Spine2){ // con el cuchillo en la mano, el arco cruzado a la espalda
-    m.huesos.Spine2.getWorldPosition(_w1);m.arcoG.position.copy(m.cu.worldToLocal(_a1.copy(_w1)));
-    m.arcoG.position.x-=.22*m.cu.scale.x;m.arcoG.position.y-=.05*m.cu.scale.x;m.arcoG.position.addScaledVector(_AE_X,-.115*m.cu.scale.x); // centrado: el agarre está en la panza
+    (m.huesos.Spine1||m.huesos.Spine2).getWorldPosition(_w1);m.arcoG.position.copy(m.cu.worldToLocal(_a1.copy(_w1)));   // centro de la espalda
+    m.arcoG.position.x-=.2*m.cu.scale.x;m.arcoG.position.y+=.08*m.cu.scale.x;m.arcoG.position.z+=ARCO_ESPALDA_Z*m.cu.scale.x; // centrado sobre la columna (el agarre está en la panza, no en el centro)
     m.arcoG.quaternion.copy(_qArcoEspalda);m.flechaG.visible=false;
   }else if(m.arcoG&&m.huesos.LeftHand){ // el arco va siempre de pie en el puño izquierdo, con la panza al frente
     pega(m.arcoG,'LeftHand','LeftForeArm',V_ARRIBA);m.arcoG.position.addScaledVector(_w2,.13*m.cu.scale.x); // de la muñeca al centro del puño
