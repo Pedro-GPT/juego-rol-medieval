@@ -91,15 +91,15 @@ body.tactil-on.en-juego #tactil{display:block}
 
 <div id="titulo" class="pantalla">
   <h1>Reinos de la Isla</h1>
-  <div class="sub">(título provisional) · rol medieval 3D · <span id="version">versión 9</span><span class="soloTactilIn"> · modo móvil</span></div>
+  <div class="sub">(título provisional) · rol medieval 3D · <span id="version">versión 10</span><span class="soloTactilIn"> · modo móvil</span></div>
   <div id="errorThree" class="sub oculto" style="color:#ff8080;opacity:1">No se ha podido cargar Three.js. El juego necesita conexión a internet la primera vez.</div>
   <button class="btn" id="bNueva">Nueva partida</button>
   <button class="btn" id="bSeguir">Continuar partida</button>
-  <div class="ayuda soloTactil"><b>Móvil:</b> pulgar izquierdo para moverte (donde pongas el dedo sale el joystick) · arrastra a la derecha para mirar · botones: Atacar, Escudo/Arco (mantener), Correr, Agachar, Acción, Caballo, Arma, Mapa y Menú.</div>
+  <div class="ayuda soloTactil"><b>Móvil:</b> pulgar izquierdo para moverte (donde pongas el dedo sale el joystick) · arrastra a la derecha para mirar · botones: Atacar, Escudo/Arco (mantener), Correr, Agachar, Acción, Caballo, Arma (arquero: cambia entre cuchillo y arco), Mapa y Menú.</div>
   <div class="ayuda soloRaton">
     <b>Clic</b> en el juego para controlar la cámara con el ratón · <b>WASD</b> moverse<br>
-    <b>clic izquierdo</b> atacar (arquero: cuchillo) · <b>clic derecho</b> mantener: escudo (cuerpo a cuerpo) o tensar el arco 1,5 s y soltar (arquero)<br>
-    <b>E</b> hablar / abrir cofres · <b>Mayús</b> correr · <b>C</b> agacharse · <b>H</b> montar, bajar o llamar al caballo · <b>1 2 3</b> cambiar arma · <b>M</b> mapa · <b>Esc</b> menú de juego
+    <b>clic izquierdo</b> atacar · <b>clic derecho</b> mantener: escudo (cuerpo a cuerpo) o tensar el arco 1,5 s y soltar (arquero)<br>
+    <b>E</b> hablar / abrir cofres · <b>Mayús</b> correr · <b>C</b> agacharse · <b>H</b> montar, bajar o llamar al caballo · <b>1 2 3</b> cambiar arma (arquero: <b>1</b> cuchillo, <b>2</b> arco) · <b>M</b> mapa · <b>Esc</b> menú de juego
   </div>
 </div>
 
@@ -654,7 +654,7 @@ function crearModeloGLB(L){
   if(L.arma){m.arma=crearArma3D(L.arma,true);m.arma.position.set(0,0,0);cu.add(m.arma);}
   if(L.escudo){m.escM=crearEscudo3D(L.escudo,true);cu.add(m.escM);m.escE=crearEscudo3D(L.escudo,true);cu.add(m.escE);
     if(m.escE.userData.glb)m.escE.rotation.y=Math.PI;else{m.escE.rotation.z=Math.PI/2;m.escM.quaternion.setFromUnitVectors(V_ARRIBA,new THREE.Vector3(1,0,0));}}
-  if(L.arco){m.arcoG=crearArcoGLB();if(m.arcoG){cu.add(m.arcoG);m.flechaG=crearFlecha3D();cu.add(m.flechaG);}}
+  if(L.arco){m.arcoEspalda=!!L.arcoEspalda;m.arcoG=crearArcoGLB();if(m.arcoG){cu.add(m.arcoG);m.flechaG=crearFlecha3D();cu.add(m.flechaG);}}
   scene.add(root);return m;
 }
 // Gira un hueso con una rotación dada en el espacio del modelo (X izquierda, Y arriba, Z delante)
@@ -702,6 +702,8 @@ function brazoA(m,hombro,codo,mano,T,polo,U,F){
 }
 const _POLO_CUERDA=V3(-1,.2,-.35),_t1=new THREE.Vector3(),_t2=new THREE.Vector3();
 const _qArcoAbajo=(()=>{const y=V3(.82,-.57,0).normalize(),x=V3(0,0,1),z=new THREE.Vector3().crossVectors(x,y);  // punta al suelo por delante, panza hacia la pierna
+  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,z));})();
+const _qArcoEspalda=(()=>{const x=V3(1,0,0),y=V3(0,.8,.6).normalize(),z=new THREE.Vector3().crossVectors(x,y);  // en diagonal, panza hacia la espalda
   return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,z));})();
 const _a1=new THREE.Vector3(),_a2=new THREE.Vector3(),_qArco=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),-.12);
 function animarGLB(m,o){
@@ -779,7 +781,10 @@ function animarGLB(m,o){
     }
     m.huesos.Spine2.getWorldPosition(_w1);const p=m.cu.worldToLocal(_w1);m.escE.position.set(p.x-(m.escE.userData.glb?.22:.28),p.y-.1,p.z);
   }
-  if(m.arcoG&&m.huesos.LeftHand){ // el arco va siempre de pie en el puño izquierdo, con la panza al frente
+  if(m.arcoG&&m.arcoEspalda&&m.huesos.Spine2){ // con el cuchillo en la mano, el arco cruzado a la espalda
+    m.huesos.Spine2.getWorldPosition(_w1);m.arcoG.position.copy(m.cu.worldToLocal(_a1.copy(_w1)));
+    m.arcoG.position.x-=.27*m.cu.scale.x;m.arcoG.position.y-=.05*m.cu.scale.x;m.arcoG.quaternion.copy(_qArcoEspalda);m.flechaG.visible=false;
+  }else if(m.arcoG&&m.huesos.LeftHand){ // el arco va siempre de pie en el puño izquierdo, con la panza al frente
     pega(m.arcoG,'LeftHand','LeftForeArm',V_ARRIBA);m.arcoG.position.addScaledVector(_w2,.13*m.cu.scale.x); // de la muñeca al centro del puño
     if(apunta)m.arcoG.quaternion.copy(_qArco);else{m.arcoG.quaternion.copy(_qArcoAbajo);m.arcoG.position.z-=.06*m.cu.scale.x;} // en reposo: hacia abajo y por fuera de la pierna
     const fl=m.flechaG;fl.visible=apunta&&o.tension>0;
@@ -874,7 +879,7 @@ function nuevoJugador(clase){
   const armas={'cuchillo':{dur:100,reparando:0,mejora:0}};
   if(clase==='arquero')armas['arco basico']={dur:100,reparando:0,mejora:0};
   return {clase,x:0,y:0,r:13,ang:0,hp:80,oro:30,xp:0,nivel:0,puntos:0,st:{fuerza:0,defensa:0,velocidad:0,reaccion:0},
-    armas,armaMelee:'cuchillo',arco:clase==='arquero'?'arco basico':null,buenas:0,malas:0,ruta:null,
+    armas,armaMelee:'cuchillo',armaArq:'arco',arco:clase==='arquero'?'arco basico':null,buenas:0,malas:0,ruta:null,
     casa:CASA_INICIAL,alistado:-1,cofres:[],montado:false,enMuro:false,swingT:0,cdT:0,tensando:false,tensT:0,bloqueando:false,
     invul:0,mision:null,muerto:false,cerca:null,andando:false};
 }
@@ -991,7 +996,7 @@ function atacarMelee(){
   if(P.cdT>0)return;
   if(!est||est.reparando>0){toast(a.nombre+': está en la herrería');P.cdT=.4;return;}
   // el golpe dura según el arma (cuchillo rápido, hacha lenta) y el daño llega a mitad del tajo, no al hacer clic
-  if(P.tensando){P.tensando=false;P.tensT=0;} // el arquero baja el arco para dar con el cuchillo
+  if(P.clase==='arquero'&&P.armaArq!=='cuchillo')return; // con el arco en la mano no sale el cuchillo (tecla 1 para sacarlo)
   P.swingDur=Math.min(.75,Math.max(.3,a.cd*.85))/multVel();P.cdT=Math.max(a.cd/multVel(),P.swingDur);P.swingT=P.swingDur;P.golpePend=nombre;SND.aire();
 }
 function golpeMelee(nombre){
@@ -1404,7 +1409,7 @@ function actualizarJugador(dt){
   let dx=cy*f-sy*l,dy=sy*f+cy*l;const n=Math.hypot(dx,dy);if(n){dx/=n;dy/=n;}
   P.ang=camara.yaw;
   P.bloqueando=P.clase==='cuerpo'&&raton.der;
-  if(P.clase==='arquero'&&raton.der&&P.swingT<=0){if(!P.tensando){P.tensando=true;P.tensT=0;}P.tensT+=dt;}
+  if(P.clase==='arquero'&&raton.der&&P.armaArq==='arco'){if(!P.tensando){P.tensando=true;P.tensT=0;}P.tensT+=dt;}
   P.corriendo=!!(teclas.shift||tactil.correr)&&f>.3&&!P.bloqueando&&!P.tensando;if(P.corriendo)P.agachado=false;
   let spd=95*multVel();if(P.montado)spd*=2.1;if(P.corriendo)spd*=P.montado?1.35:1.75;if(P.agachado&&!P.montado)spd*=.5;if(P.bloqueando)spd*=.5;if(P.tensando)spd*=.6;
   if(soloJoy&&fuerzaJoy<.25)spd=0;else if(soloJoy)spd*=Math.min(1,fuerzaJoy*1.15); // joystick: poco empuje = andar despacio
@@ -1474,7 +1479,7 @@ function lookEnt(e){
 function lookJugador(){
   const k=aspecto(),L=Object.assign({},LOOK[k]);L.glb=buscarGLB(k);if(!L.glb)L.img=IMG[k];
   if(P.clase==='cuerpo'){const a=P.armas[P.armaMelee]&&P.armas[P.armaMelee].reparando>0?'cuchillo':P.armaMelee;L.arma=a;L.escudo=nivelEscudo();}
-  else{L.arco=P.arco;L.arma=P.swingT>0?'cuchillo':null;}
+  else{L.arco=P.arco;const cu=P.armaArq==='cuchillo';L.arma=cu?'cuchillo':null;L.arcoEspalda=cu;}
   return L;
 }
 function sincronizar(dt){
@@ -1599,7 +1604,7 @@ function dibujarHUD(){
   linea('Oro: '+P.oro);
   const estTxt=n=>{const s=P.armas[n];return s.reparando>0?'en la herrería ('+Math.ceil(s.reparando)+' s)':Math.round(s.dur)+' %';};
   if(P.clase==='cuerpo')linea('Arma: '+ARMAS[P.armaMelee].nombre+' · '+estTxt(P.armaMelee));
-  else{linea('Arco: '+ARMAS[P.arco].nombre+' · '+estTxt(P.arco));linea('Cuchillo · '+estTxt('cuchillo'));}
+  else{const c=P.armaArq==='cuchillo';linea((c?'':'▶ ')+'Arco: '+ARMAS[P.arco].nombre+' · '+estTxt(P.arco));linea((c?'▶ ':'')+'Cuchillo · '+estTxt('cuchillo'));}
   linea(P.montado?'A caballo (H para bajar)':'A pie (H: caballo)');
   if(P.cerca){g.font='bold 16px Georgia';g.textAlign='center';const w=g.measureText(P.cerca.txt).width+24;g.fillStyle='#000b';g.fillRect(VW/2-w/2,VH-140,w,28);g.fillStyle='#ffe27a';g.fillText(P.cerca.txt,VW/2,VH-120);}
   if(!camara.bloqueada&&!tactil.on&&estado==='juego'&&!panelAbierto){g.font='bold 18px Georgia';g.textAlign='center';g.fillStyle='#000b';g.fillRect(VW/2-170,VH/2+40,340,30);g.fillStyle='#fff';g.fillText('Haz clic para controlar la cámara',VW/2,VH/2+61);}
@@ -1639,7 +1644,7 @@ function dibujarHUD(){
 const CLAVE='rolmedieval_v1';
 function guardar(){
   if(!P)return;
-  const d={};for(const k of ['clase','x','y','hp','oro','xp','nivel','puntos','st','armas','armaMelee','arco','buenas','malas','ruta','casa','alistado','cofres'])d[k]=P[k];
+  const d={};for(const k of ['clase','x','y','hp','oro','xp','nivel','puntos','st','armas','armaMelee','armaArq','arco','buenas','malas','ruta','casa','alistado','cofres'])d[k]=P[k];
   d.guerraProx=GUERRA.prox;if(P.muerto)d.hp=vidaMax();if(P.enMuro){const c=ciudades[P.casa];d.x=px(c.x0+14);d.y=px(c.y0+11);}
   try{localStorage.setItem(CLAVE,JSON.stringify(d));}catch(e){}
 }
@@ -1689,6 +1694,13 @@ function accionTecla(k){ // lo que hace cada tecla; los botones táctiles llaman
   if(k==='h')caballoTecla();
   if(k==='c'&&!P.montado&&!P.muerto){P.agachado=!P.agachado;toast(P.agachado?'Agachado: más lento y más difícil de ver':'De pie');}
   if(k==='m')mapaGrande=!mapaGrande;
+  if(P.clase==='arquero'&&(k==='1'||k==='2'||k==='3')){ // 1 cuchillo, 2 arco (otra vez 2: cambia de arco); nunca los dos a la vez
+    if(k==='1'){if(P.armaArq!=='cuchillo'){P.armaArq='cuchillo';P.tensando=false;P.tensT=0;toast('Sacas el cuchillo (el arco, a la espalda)');}}
+    else if(k==='2'){
+      if(P.armaArq!=='arco'){P.armaArq='arco';P.swingT=0;P.golpePend=null;toast('Sacas el arco: '+ARMAS[P.arco].nombre);}
+      else{const l=listaArmas().filter(n=>P.armas[n]),n=l[(l.indexOf(P.arco)+1)%l.length];if(n!==P.arco){P.arco=n;toast('Equipas: '+ARMAS[n].nombre);}}}
+    return;
+  }
   if(k==='1'||k==='2'||k==='3'){
     const n=listaArmas()[+k-1];
     if(P.armas[n]){if(P.clase==='cuerpo')P.armaMelee=n;else P.arco=n;toast('Equipas: '+ARMAS[n].nombre);}else toast('No tienes '+ARMAS[n].nombre.toLowerCase()+'. Cómprala en una herrería.');
@@ -1763,6 +1775,7 @@ addEventListener('touchstart',activarTactil,{passive:true});
       else if(a==='caballo')accionTecla('h');
       else if(a==='mapa')accionTecla('m');
       else if(a==='menu')menuJuego();
+      else if(a==='arma'&&P.clase==='arquero')accionTecla(P.armaArq==='cuchillo'?'2':'1');
       else if(a==='arma'){const l=listaArmas(),act=P.clase==='cuerpo'?P.armaMelee:P.arco;
         for(let i=1;i<=3;i++){const n=l[(l.indexOf(act)+i)%3];if(P.armas[n]){if(n!==act)accionTecla(String(l.indexOf(n)+1));else toast('No tienes otra arma. Cómprala en una herrería.');break;}}}
     });
