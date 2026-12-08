@@ -91,7 +91,7 @@ body.tactil-on.en-juego #tactil{display:block}
 
 <div id="titulo" class="pantalla">
   <h1>Reinos de la Isla</h1>
-  <div class="sub">(título provisional) · rol medieval 3D · <span id="version">versión 7</span><span class="soloTactilIn"> · modo móvil</span></div>
+  <div class="sub">(título provisional) · rol medieval 3D · <span id="version">versión 8</span><span class="soloTactilIn"> · modo móvil</span></div>
   <div id="errorThree" class="sub oculto" style="color:#ff8080;opacity:1">No se ha podido cargar Three.js. El juego necesita conexión a internet la primera vez.</div>
   <button class="btn" id="bNueva">Nueva partida</button>
   <button class="btn" id="bSeguir">Continuar partida</button>
@@ -688,6 +688,8 @@ function poseGolpe(t,U,F){
 function suavizar(m,clave,dest,a){const v=m.pose[clave];if(!v){m.pose[clave]=dest.clone().normalize();return m.pose[clave];}return v.lerp(dest,a).normalize();}
 const _U=new THREE.Vector3(),_F=new THREE.Vector3(),_U2=new THREE.Vector3(),_F2=new THREE.Vector3();
 const _TU=V3(-.6,.05,-.8).normalize(),_TF=V3(.71,.22,.65).normalize(); // cuerda tensada: codo atrás y afuera, mano en la barbilla
+const _qArcoAbajo=(()=>{const y=V3(.82,-.57,0).normalize(),x=V3(0,0,1),z=new THREE.Vector3().crossVectors(x,y);  // punta al suelo por delante, panza hacia la pierna
+  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,z));})();
 const _a1=new THREE.Vector3(),_a2=new THREE.Vector3(),_qArco=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),-.12);
 function animarGLB(m,o){
   const corre=o.corriendo&&o.andando,agacha=o.agachado&&!o.montado;
@@ -752,7 +754,7 @@ function animarGLB(m,o){
   }
   if(m.arcoG&&m.huesos.LeftHand){ // el arco va siempre de pie en el puño izquierdo, con la panza al frente
     pega(m.arcoG,'LeftHand','LeftForeArm',V_ARRIBA);m.arcoG.position.addScaledVector(_w2,.13*m.cu.scale.x); // de la muñeca al centro del puño
-    if(o.apuntando)m.arcoG.quaternion.copy(_qArco);else m.arcoG.quaternion.identity();
+    if(o.apuntando)m.arcoG.quaternion.copy(_qArco);else{m.arcoG.quaternion.copy(_qArcoAbajo);m.arcoG.position.z-=.06*m.cu.scale.x;} // en reposo: hacia abajo y por fuera de la pierna
     const fl=m.flechaG;fl.visible=!!o.apuntando&&o.tension>0;
     if(fl.visible){ // la cola en la mano derecha y la flecha apoyada en el arco, hacia delante
       m.huesos.RightHand.getWorldPosition(_w2);const cola=m.cu.worldToLocal(_a2.copy(_w2));
